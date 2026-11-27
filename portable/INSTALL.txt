@@ -1,0 +1,6 @@
+Sonolumi Clipper 1.0.0 - portable Windows x64
+
+VST3: copy 'Sonolumi Clipper.vst3' to %LOCALAPPDATA%\Programs\Common\VST3\
+Standalone: run 'Sonolumi Clipper.exe'
+
+No installer or admin rights needed.
