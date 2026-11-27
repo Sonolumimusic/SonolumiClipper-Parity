@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LookAndFeel.h"
+#include <functional>
 #include "ValueEntry.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -82,6 +83,9 @@ class Tagline final : public juce::Component
 {
 public:
     void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    std::function<void()> onInfoToggle;
+    bool infoLit = false;
 };
 
 class MainDisplay final : public juce::Component,
@@ -125,6 +129,8 @@ private:
     juce::Rectangle<float> lastPlot;
     int draggingCrossover = -1;
     int hoverCrossover = -1;
+    std::array<float, 512> heldClipY {};
+    float lastClipThreshold = -999.0f;
 };
 
 class LedMeter final : public juce::Component,

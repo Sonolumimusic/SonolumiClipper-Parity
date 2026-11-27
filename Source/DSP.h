@@ -315,8 +315,8 @@ public:
         if (ch == 1)
             inPeakR = inPeakL;
 
-        inputGain.setTargetValue (juce::Decibels::decibelsToGain (p.inputDb));
-        outputGain.setTargetValue (juce::Decibels::decibelsToGain (p.outputDb));
+        inputGain.setTargetValue (p.inputDb <= -23.9f ? 0.0f : juce::Decibels::decibelsToGain (p.inputDb));
+        outputGain.setTargetValue (p.outputDb <= -23.9f ? 0.0f : juce::Decibels::decibelsToGain (p.outputDb));
         mixSmoothed.setTargetValue (juce::jlimit (0.0f, 1.0f, p.mix * 0.01f));
 
         for (int i = 0; i < n; ++i)

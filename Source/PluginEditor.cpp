@@ -65,7 +65,7 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     crossoverHint.setText ("",
                            juce::dontSendNotification);
     crossoverHint.setJustificationType (juce::Justification::centredLeft);
-    crossoverHint.setFont (SonolumiLookAndFeel::monoFont (8.5f));
+    crossoverHint.setFont (SonolumiLookAndFeel::monoFont (10.5f));
     crossoverHint.setColour (juce::Label::textColourId, ui::muted.withAlpha (0.65f));
     crossoverHint.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (crossoverHint);
@@ -129,12 +129,13 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     msButton.setClickingTogglesState (true);
     msButton.setTooltip ("Process mid and side independently");
 
-    // Info button: brief overlay describing the plugin + every function/knob.
-    addAndMakeVisible (infoButton);
-    infoButton.setTooltip ("What does this do? Brief feature guide.");
-    infoButton.setClickingTogglesState (false);
-    infoButton.onClick = [this] { infoOverlay.show(); };
-    addChildComponent (infoOverlay);   // hidden by default
+    // Clicking the SONOLUMI AUDIO placquet opens the brief guide.
+    tagline.onInfoToggle = [this]
+    {
+        if (infoOverlay.isVisible()) { infoOverlay.setVisible (false); tagline.infoLit = false; tagline.repaint(); }
+        else { infoOverlay.setBounds (getLocalBounds()); infoOverlay.show(); }
+    };
+    addChildComponent (infoOverlay);
     infoOverlay.setVisible (false);
 
     addAndMakeVisible (phaseButton);
@@ -439,16 +440,14 @@ void SonolumiClipperAudioProcessorEditor::resized()
     // M/S above MIN PHASE, A/B above DELTA - identical size, preset-height row.
     stackPair (top.removeFromLeft (S (70)).reduced (0, S (3)), msButton, phaseButton);
 
-    // Info button at the far right of the top row.
-    top.removeFromLeft (S (8));
-    infoButton.setBounds (top.removeFromLeft (S (26)).reduced (0, S (7)));
+
     infoOverlay.setBounds (getLocalBounds());
 
     centre.removeFromTop (S (8));
-    display.setBounds (centre.removeFromTop (S (374)));
+    display.setBounds (centre.removeFromTop (S (400)));
     centre.removeFromTop (S (8));
 
-    auto bandArea = centre.removeFromTop (S (152));
+    auto bandArea = centre.removeFromTop (S (140));
     auto bandHeader = bandArea.removeFromTop (S (22));
     bandButton.setBounds (bandHeader.removeFromLeft (S (92)).reduced (0, S (2)));
     crossoverHint.setBounds (bandHeader.withTrimmedLeft (S (8)).withTrimmedBottom (S (2)));
