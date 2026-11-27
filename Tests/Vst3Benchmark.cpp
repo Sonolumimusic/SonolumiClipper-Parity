@@ -43,6 +43,18 @@ static void printMetrics (const char* label, const Metrics& m)
                  label, db (m.peak), db (m.rms), m.crest, m.hfPct, m.clipPct);
 }
 
+static void setParam (juce::AudioProcessor* proc, const char* name, const char* text)
+{
+    for (auto* p : proc->getParameters())
+        if (p->getName (100).equalsIgnoreCase (name))
+        {
+            const float v = p->getValueForText (text);
+            p->setValueNotifyingHost (v);
+            std::printf ("    set %-16s -> %-12s (%.4f)\n", name, p->getCurrentValueAsText().toRawUTF8(), v);
+            return;
+        }
+    std::printf ("    MISSING param %s\n", name);
+}
 int main()
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0);
@@ -79,6 +91,8 @@ int main()
     };
 
     juce::VST3PluginFormatHeadless format;
+    juce::AudioPluginFormatManager pmgr;
+    pmgr.addFormat (new juce::VST3PluginFormatHeadless());
 
     for (auto& mat : mats)
     {
@@ -88,17 +102,32 @@ int main()
 
         for (auto& t : targets)
         {
-            juce::PluginDescription desc;
-            desc.pluginFormatName = "VST3";
-            desc.fileOrIdentifier = t.path;
-            desc.name = t.label;
-            std::unique_ptr<juce::AudioPluginInstance> proc;
+            juce::OwnedArray<juce::PluginDescription> types;
+            format.findAllTypesForFile (types, t.path);
+            if (types.isEmpty()) { std::printf ("%-20s no plugin description\n", t.label); continue; }
             juce::String err;
-            format.createPluginInstanceAsync (desc, sr, block,
-                [&] (std::unique_ptr<juce::AudioPluginInstance> p, const juce::String& e)
-                { proc = std::move (p); err = e; });
+            auto proc = pmgr.createPluginInstance (*types[0], sr, block, err);
             if (! proc) { std::printf ("%-20s load error: %s\n", t.label, err.toRawUTF8()); continue; }
 
+            if (std::strcmp (t.label, "Sonolumi Clipper") == 0)
+            {
+                setParam (proc.get(), "Input", "9.0");
+                setParam (proc.get(), "Ceiling", "-1.0");
+                setParam (proc.get(), "4-Band", "On");
+                setParam (proc.get(), "Oversampling", "4x");
+            }
+            else if (std::strcmp (t.label, "SIR StandardCLIP") == 0)
+            {
+                setParam (proc.get(), "Input Gain", "9.00dB");
+                setParam (proc.get(), "Ceiling On/Off", "On");
+                setParam (proc.get(), "Ceiling", "-1.00dB");
+                setParam (proc.get(), "Clipping", "9.00dB");
+            }
+            else
+            {
+                setParam (proc.get(), "Input Gain", "9.0");
+                setParam (proc.get(), "Ceiling", "-1.0");
+            }
             proc->setPlayConfigDetails (2, 2, sr, block);
             proc->prepareToPlay (sr, block);
             juce::MidiBuffer midi;

@@ -150,3 +150,8 @@ juce_add_console_app(SonoStaticProbe PRODUCT_NAME "Sono Static Probe")
 target_sources(SonoStaticProbe PRIVATE Tests/StaticProbe.cpp)
 target_link_libraries(SonoStaticProbe PRIVATE juce::juce_audio_processors_headless juce::juce_audio_basics juce::juce_dsp juce::juce_core juce::juce_recommended_config_flags)
 target_compile_definitions(SonoStaticProbe PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1)
+
+juce_add_console_app(SonoVst3Probe PRODUCT_NAME "Sono VST3 Probe")
+target_sources(SonoVst3Probe PRIVATE Tests/Vst3Probe.cpp)
+target_link_libraries(SonoVst3Probe PRIVATE juce::juce_audio_processors_headless juce::juce_core juce::juce_recommended_config_flags)
+target_compile_definitions(SonoVst3Probe PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1)

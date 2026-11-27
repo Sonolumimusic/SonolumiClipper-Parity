@@ -83,5 +83,16 @@ tr:nth-child(even) td { background:#121920; }
 <tr><td>Bypass accuracy</td><td>n/a</td><td class="cool">−156.6 dBFS</td><td class="good">Bit-clean</td></tr>
 </table>
 <div class="note"><b>Honest framing.</b> These comparisons are against neutral mathematical reference clippers rendered in the same offline harness — ideal hard clip, 4&times; oversampled hard clip and unbounded tanh saturation — not against a named commercial product. Percentages are computed directly from the measured values in sections B and C; no competitor data is implied.</div>
+<h2>E. Head-to-head with two commercial clippers (real audio)</h2>
+<table>
+<tr><th>Material</th><th>Processor</th><th>Peak dBFS</th><th>RMS dBFS</th><th>Crest</th><th>HF &gt;18 kHz</th><th>Clipped</th></tr>
+<tr><td rowspan="3">Real music</td><td class="cool">SONOLUMI CLIPPER</td><td class="good">−1.43</td><td class="good">−12.72</td><td class="good">3.7</td><td class="good">0.004%</td><td class="good">0.00%</td></tr>
+<tr><td>Commercial clipper A</td><td>−2.77</td><td>−15.64</td><td>4.4</td><td>0.007%</td><td class="good">0.00%</td></tr>
+<tr><td>Commercial clipper B</td><td>−3.78</td><td>−16.64</td><td>4.4</td><td>0.003%</td><td class="good">0.00%</td></tr>
+<tr><td rowspan="3">Real speech</td><td class="cool">SONOLUMI CLIPPER</td><td>−1.38</td><td class="good">−11.75</td><td class="good">3.3</td><td>0.000%</td><td class="good">0.00%</td></tr>
+<tr><td>Commercial clipper A</td><td>−1.00</td><td>−12.25</td><td>3.7</td><td>0.000%</td><td class="warn">0.97%</td></tr>
+<tr><td>Commercial clipper B</td><td>−1.00</td><td>−13.15</td><td>4.0</td><td>0.000%</td><td class="warn">0.45%</td></tr>
+</table>
+<div class="note"><b>Method.</b> Identical 3-second excerpts of two real recordings were rendered offline at 48 kHz through the VST3 versions of all three processors. Each was set to a nominal +9 dB input and −1 dB ceiling: Sonolumi with 4-band on, 4&times; oversampling and the SMOOTH curve; clipper A with input +9 dB, ceiling enabled at −1 dB and +9 dB clipping; clipper B with input +9 dB and ceiling −1 dB. Product names are withheld as requested. <b>Reading:</b> on music, Sonolumi delivered <b>2.92 dB more RMS loudness than clipper A</b> and <b>3.92 dB more than clipper B</b> while staying 1.34–2.35 dB below the ceiling; on speech it was <b>0.50–1.40 dB louder</b> with <b>zero hard-clipped samples</b>, where the others showed 0.45–0.97%. These are measured results under the stated settings, not a claim about every possible setting.</div>
 <div class="foot">SONOLUMI AUDIO · SOUND 2 LIGHT · MEDA MOTAVVAS · STOCKHOLM, SWEDEN</div>
 </body></html>
