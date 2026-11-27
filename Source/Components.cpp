@@ -404,7 +404,7 @@ void MainDisplay::paint (juce::Graphics& g)
     // Sunk-in console well.
     g.setColour (juce::Colours::black.withAlpha (0.85f));
     g.fillRoundedRectangle (r.expanded (2.0f), 10.0f);
-    juce::ColourGradient outer (ui::metalLight, r.getX(), r.getY(), ui::panelDark, r.getX(), r.getBottom(), false);
+    juce::ColourGradient outer (ui::panelLight, r.getX(), r.getY(), ui::panelDark, r.getX(), r.getBottom(), false);
     g.setGradientFill (outer); g.fillRoundedRectangle (r, 8.0f);
     g.setColour (juce::Colours::black.withAlpha (0.95f)); g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 2.2f);
     g.setColour (juce::Colours::black.withAlpha (0.6f)); g.drawLine (r.getX()+8.0f, r.getY()+2.0f, r.getRight()-8.0f, r.getY()+2.0f, 2.0f);
