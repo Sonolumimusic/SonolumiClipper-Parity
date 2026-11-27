@@ -232,7 +232,7 @@ void Tagline::paint (juce::Graphics& g)
 MainDisplay::MainDisplay (SonolumiClipperAudioProcessor& p)
     : processor (p)
 {
-    setInterceptsMouseClicks (false, false);
+    setInterceptsMouseClicks (true, true);
     smoothedDb.fill (-90.0f);
     peakDb.fill (-90.0f);
     startTimerHz (50);
