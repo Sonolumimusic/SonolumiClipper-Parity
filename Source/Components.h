@@ -112,6 +112,7 @@ private:
     float frequencyForX (float x, juce::Rectangle<float> plot) const;
     int crossoverAt (juce::Point<float> position) const;
     void setCrossover (int index, float frequency);
+    void drawBandChips (juce::Graphics&, juce::Rectangle<float> plot);
 
     SonolumiClipperAudioProcessor& processor;
     juce::dsp::FFT fft { 12 };

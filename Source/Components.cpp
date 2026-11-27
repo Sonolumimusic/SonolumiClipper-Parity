@@ -456,6 +456,7 @@ void MainDisplay::paint (juce::Graphics& g)
     auto bottom = hud.removeFromBottom (158.0f);
     drawTransfer (g, bottom.removeFromLeft (150.0f));
     drawScope (g, bottom.removeFromRight (470.0f));
+    drawBandChips (g, plot);
 }
 
 void MainDisplay::drawCrossovers (juce::Graphics& g, juce::Rectangle<float> plot)
@@ -504,6 +505,36 @@ void MainDisplay::drawCrossovers (juce::Graphics& g, juce::Rectangle<float> plot
     }
 }
 
+void MainDisplay::drawBandChips (juce::Graphics& g, juce::Rectangle<float> plot)
+{
+    const auto x1 = rawValue (processor, params::crossover1);
+    const auto x2 = rawValue (processor, params::crossover2);
+    const auto x3 = rawValue (processor, params::crossover3);
+    const std::array<float, 4> centres { (20.0f + x1) * 0.5f, (x1 + x2) * 0.5f,
+                                         (x2 + x3) * 0.5f, (x3 + 20000.0f) * 0.5f };
+    const bool mbOn = rawValue (processor, params::multiband) > 0.5f;
+    const int solo = (int) rawValue (processor, params::bandSolo);
+    const float y = plot.getBottom() - 18.0f;
+
+    for (int b = 0; b < 4; ++b)
+    {
+        const auto cx = xForFrequency (centres[(size_t) b], plot);
+        const bool muted = rawValue (processor, (juce::String ("bandMute") + juce::String (b + 1)).toRawUTF8()) > 0.5f;
+        const bool soloed = mbOn && solo == b + 1;
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto chip = juce::Rectangle<float> (cx - 24.0f + (float) k * 26.0f, y, 24.0f, 16.0f);
+            bandChipRects[(size_t) (2 * b + k)] = chip;
+            const bool on = (k == 0 ? soloed : muted);
+            g.setColour (on ? (k == 0 ? ui::orange : ui::red).withAlpha (0.95f) : ui::panelLight.withAlpha (0.95f));
+            g.fillRoundedRectangle (chip, 3.0f);
+            g.setColour (on ? ui::background : ui::text);
+            g.drawRoundedRectangle (chip, 3.0f, 0.8f);
+            g.setFont (SonolumiLookAndFeel::monoFont (10.0f));
+            g.drawText (k == 0 ? "S" : "M", chip, juce::Justification::centred, false);
+        }
+    }
+}
 void MainDisplay::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> plot)
 {
     std::fill (fftData.begin(), fftData.end(), 0.0f);
