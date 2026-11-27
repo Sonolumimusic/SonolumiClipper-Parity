@@ -464,12 +464,17 @@ void SonolumiClipperAudioProcessorEditor::resized()
     centre.removeFromTop (S (6));
     auto bottom = centre.withSizeKeepingCentre (centre.getWidth(), S (84));
 
-    // 4-BAND on/off now sits where the OVERSAMPLE label used to be.
-    bandButton.setBounds (bottom.removeFromLeft (S (92)).reduced (0, S (4)));
+    // 4-BAND toggle: same compact size as the LINK button.
+    auto bandSlot = bottom.removeFromLeft (S (92));
+    bandButton.setBounds (bandSlot.withHeight (S (28)).translated (0, (bottom.getHeight() - S (28)) / 2).reduced (S (8), 0));
 
-    // Oversample / Mix / Saturation centred in one row, labels below their controls.
+    // Oversample / Mix / Saturation centred between the spectrum's left edge and the CEILING knob.
     const int groupW = S (110) + S (10) + S (200) + S (10) + S (160);
-    auto group = bottom.withX (bottom.getCentreX() - groupW / 2).withWidth (groupW);
+    const int leftEdge = display.getX();
+    auto knobStripEarly = juce::Rectangle<int> (band4Centre - S (125), bottom.getY(), S (250), bottom.getHeight());
+    const int rightEdge = knobStripEarly.getX();
+    const int span = juce::jmax (groupW, rightEdge - leftEdge);
+    auto group = juce::Rectangle<int> (leftEdge + (span - groupW) / 2, bottom.getY(), groupW, bottom.getHeight());
     auto osArea = group.removeFromLeft (S (110));
     oversamplingBox.setBounds (osArea.removeFromTop (S (30)).reduced (0, S (1)));
     oversamplingLabel.setBounds (osArea.removeFromTop (S (14)));

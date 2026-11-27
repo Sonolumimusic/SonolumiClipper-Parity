@@ -401,14 +401,15 @@ void MainDisplay::mouseExit (const juce::MouseEvent&)
 void MainDisplay::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
-    juce::ColourGradient panelGradient (ui::panelLight, r.getX(), r.getY(),
-                                        ui::panelDark, r.getRight(), r.getBottom(), false);
-    g.setGradientFill (panelGradient);
-    g.fillRoundedRectangle (r, 8.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.9f));
-    g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 2.0f);
-    g.setColour (ui::cyanDim.withAlpha (0.35f));
-    g.drawRoundedRectangle (r.reduced (3.5f), 6.0f, 1.0f);
+    // Sunk-in console well.
+    g.setColour (juce::Colours::black.withAlpha (0.85f));
+    g.fillRoundedRectangle (r.expanded (2.0f), 10.0f);
+    juce::ColourGradient outer (ui::metalLight, r.getX(), r.getY(), ui::panelDark, r.getX(), r.getBottom(), false);
+    g.setGradientFill (outer); g.fillRoundedRectangle (r, 8.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.95f)); g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 2.2f);
+    g.setColour (juce::Colours::black.withAlpha (0.6f)); g.drawLine (r.getX()+8.0f, r.getY()+2.0f, r.getRight()-8.0f, r.getY()+2.0f, 2.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.14f)); g.drawLine (r.getX()+8.0f, r.getBottom()-1.5f, r.getRight()-8.0f, r.getBottom()-1.5f, 1.0f);
+    g.setColour (ui::cyanDim.withAlpha (0.22f)); g.drawRoundedRectangle (r.reduced (3.5f), 6.0f, 1.0f);
 
     auto inner = r.reduced (11.0f);
     auto header = inner.removeFromTop (8.0f);
@@ -1087,8 +1088,8 @@ BandStrip::BandStrip (SonolumiClipperAudioProcessor& p, int bandIndex)
     soloButton.setTooltip ("Solo this band");
     muteButton.setColour (juce::TextButton::buttonOnColourId, ui::cyan);
     soloButton.setColour (juce::TextButton::buttonOnColourId, ui::orange);
-    addAndMakeVisible (muteButton);
-    addAndMakeVisible (soloButton);
+    muteButton.setVisible (false);
+    soloButton.setVisible (false);
 
     const auto number = juce::String (band + 1);
     modeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
@@ -1170,10 +1171,7 @@ void BandStrip::resized()
     gainSlider.setBounds (r.removeFromTop (20));
     r.removeFromTop (4);
 
-    auto buttons = r.removeFromTop (22);
-    muteButton.setBounds (buttons.removeFromLeft (30).reduced (0, 1));
-    buttons.removeFromLeft (4);
-    soloButton.setBounds (buttons.removeFromLeft (30).reduced (0, 1));
+    // S/M buttons live in the spectrum analyzer above.
 }
 
 
