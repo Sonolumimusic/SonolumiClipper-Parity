@@ -121,7 +121,7 @@ void SonolumiLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     const auto angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
     const auto accent = slider.findColour (juce::Slider::rotarySliderFillColourId);
     const auto hover = slider.isMouseOver() ? 1.0f : 0.0f;
-    const auto energy = 0.0f; // knobs stay unlit
+    const auto energy = juce::jlimit (0.0f, 1.0f, sliderPos);
 
     // Soft drop shadow under the knob.
     for (int i = 4; i >= 1; --i)
@@ -179,10 +179,10 @@ void SonolumiLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     g.setColour (accent.withAlpha (0.05f + 0.18f * energy + 0.08f * hover));
     g.strokePath (lit, juce::PathStrokeType (10.0f, juce::PathStrokeType::curved,
                                              juce::PathStrokeType::rounded));
-    g.setColour (accent.withAlpha (0.10f + 1.0f * energy));
+    g.setColour (accent.brighter (0.55f).withAlpha (0.12f + 1.0f * energy));
     g.strokePath (lit, juce::PathStrokeType (4.2f, juce::PathStrokeType::curved,
                                              juce::PathStrokeType::rounded));
-    g.setColour (juce::Colours::white.withAlpha (0.05f + 0.85f * energy));
+    g.setColour (juce::Colours::white.withAlpha (0.05f + 0.95f * energy));
     g.strokePath (lit, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved,
                                              juce::PathStrokeType::rounded));
 
@@ -190,7 +190,7 @@ void SonolumiLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     const auto arcEnd = pointOnCircle (centre, arcRadius, angle);
     for (int i = 3; i >= 1; --i)
     {
-        g.setColour (accent.withAlpha ((0.004f + 0.16f * energy) * (float) i));
+        g.setColour (accent.brighter (0.55f).withAlpha ((0.006f + 0.20f * energy) * (float) i));
         g.fillEllipse (arcEnd.x - 1.0f - (float) i * 1.0f, arcEnd.y - 1.0f - (float) i * 1.0f,
                        2.0f + (float) i * 1.5f, 2.0f + (float) i * 1.5f);
     }
@@ -247,7 +247,7 @@ void SonolumiLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     // Pointer with glow.
     const auto pointerStart = pointOnCircle (centre, radius * 0.12f, angle);
     const auto pointerEnd = pointOnCircle (centre, radius * 0.58f, angle);
-    g.setColour (accent.withAlpha (0.02f + 0.45f * energy));
+    g.setColour (accent.brighter (0.55f).withAlpha (0.03f + 0.60f * energy));
     g.drawLine ({ pointerStart, pointerEnd }, 6.0f);
     g.setColour (juce::Colours::white.withAlpha (0.25f + 0.85f * energy));
     g.drawLine ({ pointerStart, pointerEnd }, 1.8f);
@@ -258,7 +258,7 @@ void SonolumiLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     g.setFont (monoFont (juce::jlimit (8.0f, 12.5f, radius * 0.21f)));
     g.setColour (juce::Colours::black.withAlpha (0.55f));
     g.drawText (text, textArea.translated (0.6f, 0.8f), juce::Justification::centred, false);
-    g.setColour (ui::text.withAlpha (0.50f + 0.50f * energy));
+    g.setColour (ui::text.withAlpha (0.55f + 0.45f * energy));
     g.drawText (text, textArea, juce::Justification::centred, false);
 }
 

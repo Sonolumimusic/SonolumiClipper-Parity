@@ -194,7 +194,7 @@ void SonolumiLogo::paint (juce::Graphics& g)
 
     x += lumiWidth + gap * 2.0f;
     g.setFont (clipperFont);
-    g.setColour (ui::muted.withAlpha (powerOn ? 1.0f : 0.4f));
+    g.setColour (ui::muted.withAlpha (powerOn ? 0.9f : 0.4f));
     g.drawText (clipper, juce::Rectangle<float> (x, area.getCentreY() - clipperFont.getHeight() * 0.55f,
                                                  clipperWidth + 4.0f, clipperFont.getHeight()),
                 juce::Justification::centredLeft, false);
@@ -245,10 +245,10 @@ void Tagline::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat();
     drawScrewedPlate (g, r.reduced (1.0f), 6.0f, 3.0f);
     r = r.reduced (8.0f);
-    g.setFont (SonolumiLookAndFeel::uiFont (10.0f, true)); g.setColour (ui::text);
+    g.setFont (SonolumiLookAndFeel::uiFont (10.0f, true)); g.setColour (ui::muted);
     g.drawText ("SONOLUMI AUDIO", r.removeFromTop (r.getHeight() * 0.5f), juce::Justification::centred, false);
-    g.setFont (SonolumiLookAndFeel::uiFont (10.5f, false)); g.setColour (ui::cyan);
-    g.drawText ("SOUND 2 LIGHT", r, juce::Justification::centred, false);
+    g.setFont (SonolumiLookAndFeel::uiFont (10.5f, false)); g.setColour (ui::muted);
+    g.drawText ("sound 2 light", r, juce::Justification::centred, false);
 }
 MainDisplay::MainDisplay (SonolumiClipperAudioProcessor& p)
     : processor (p)
@@ -1121,7 +1121,8 @@ void BandStrip::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
     const bool mbOn = rawValue (processor, params::multiband) > 0.5f;
-    const float dim = mbOn ? 1.0f : 0.35f;
+    const float dim = mbOn ? 1.0f : 0.0f;
+    gainSlider.setColour (juce::Slider::trackColourId, mbOn ? ui::cyan : ui::muted.withAlpha (0.25f));
     g.setColour (ui::panelDark.withAlpha (0.72f));
     g.fillRoundedRectangle (r, 5.0f);
     g.setColour (active ? ui::cyanDim.withAlpha (0.4f) : ui::muted.withAlpha (0.2f));

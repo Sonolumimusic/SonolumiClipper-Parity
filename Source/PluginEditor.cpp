@@ -62,7 +62,7 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     modeLabel.setText ("SATURATION", juce::dontSendNotification);
     oversamplingLabel.setText ("OVERSAMPLE", juce::dontSendNotification);
 
-    crossoverHint.setText ("DRAG THE BAND DIVIDERS ON THE ANALYZER TO SET CROSSOVERS",
+    crossoverHint.setText ("",
                            juce::dontSendNotification);
     crossoverHint.setJustificationType (juce::Justification::centredLeft);
     crossoverHint.setFont (SonolumiLookAndFeel::monoFont (8.5f));
