@@ -9,5 +9,6 @@ int main()
     std::printf("B\n"); std::fflush(stdout);
     pmgr.addFormat(std::make_unique<juce::VST3PluginFormatHeadless>());
     std::printf("C\n"); std::fflush(stdout);
+    juce::AudioFormatManager fmgr; std::printf("D\n"); std::fflush(stdout);
     return 0;
 }
