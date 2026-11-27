@@ -970,12 +970,7 @@ void LedMeter::paint (juce::Graphics& g)
         g.drawText ("RMS " + juce::String (juce::jmax (-72.0f, rmsDb), 1) + " dB",
                     footer.removeFromTop (14.0f), juce::Justification::centred, false);
     }
-    else
-    {
-        g.setColour (ui::orange.withAlpha (0.9f));
-        g.drawText ("GR " + juce::String (processor.getEngine().getGainReduction(), 1) + " dB",
-                    footer.removeFromTop (14.0f), juce::Justification::centred, false);
-    }
+    // Gain reduction is shown once, in the output StatsPanel above its history graph.
 }
 
 StatsPanel::StatsPanel (SonolumiClipperAudioProcessor& p, bool isInput)
