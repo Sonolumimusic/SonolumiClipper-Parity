@@ -766,8 +766,8 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     bool started = false, normalStarted = false, liveStarted = false; float peak = 0.0f;
     for (int i = 0; i < span; ++i)
     {
-        const auto index = juce::jlimit (0, (int) samples.size() - 1, startIdx + i);
-        const auto x = plot.getRight() - (float) i / (float) span * plot.getWidth();  // right -> left
+        const auto index = juce::jlimit (0, (int) samples.size() - 1, (int) samples.size() - 1 - i);
+        const auto x = plot.getRight() - (float) i / (float) span * plot.getWidth();  // newest (right) -> oldest (left)
         const float v = samples[(size_t) index] * 1.1f;
         const auto y = yOf (v);
         peak = juce::jmax (peak, std::abs (samples[(size_t) index]));
@@ -1130,10 +1130,13 @@ void BandStrip::paint (juce::Graphics& g)
     const auto x3 = rawValue (processor, params::crossover3);
     const auto low = band == 0 ? 20.0f : (band == 1 ? x1 : (band == 2 ? x2 : x3));
     const auto high = band == 0 ? x1 : (band == 1 ? x2 : (band == 2 ? x3 : 20000.0f));
-    g.setColour (ui::muted);
-    g.setFont (SonolumiLookAndFeel::monoFont (13.0f));
     const auto gainId = juce::String ("bandGain") + juce::String (band + 1);
     const auto gain = rawValue (processor, gainId.toRawUTF8());
+    const auto gr = juce::jlimit (0.0f, 12.0f, processor.getEngine().getBandGainReduction (band));
+    auto meter = r.reduced (7.0f).removeFromBottom (5.0f);
+    g.setColour (ui::background.withAlpha (0.9f)); g.fillRoundedRectangle (meter, 2.5f);
+    if (gr > 0.01f && mbOn) { auto lit = meter.withWidth (meter.getWidth() * gr / 12.0f); g.setColour (ui::orange.withAlpha (0.85f)); g.fillRoundedRectangle (lit, 2.5f); }
+    g.setFont (SonolumiLookAndFeel::monoFont (13.0f));
     g.setColour (ui::orange.withAlpha (0.85f * dim));
     g.drawText (juce::String (gain, 1) + " dB",
                 r.reduced (7.0f).removeFromBottom (12.0f), juce::Justification::centredRight, false);

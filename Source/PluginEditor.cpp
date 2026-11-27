@@ -464,32 +464,31 @@ void SonolumiClipperAudioProcessorEditor::resized()
     centre.removeFromTop (S (6));
     auto controls = centre.withSizeKeepingCentre (centre.getWidth(), S (84));
 
+    // Bottom row: Oversample / Mix / Saturation aligned low, like the LINK row.
     auto osArea = controls.removeFromLeft (S (120));
     oversamplingLabel.setBounds (osArea.removeFromTop (S (14)));
-    oversamplingBox.setBounds (osArea.removeFromTop (S (32)).reduced (0, S (1)));
+    oversamplingBox.setBounds (osArea.removeFromBottom (S (30)).reduced (0, S (1)));
     controls.removeFromLeft (S (10));
 
     auto mixArea = controls.removeFromLeft (S (236));
     mixLabel.setBounds (mixArea.removeFromTop (S (14)));
-    mixSlider.setBounds (mixArea.removeFromTop (S (52)));
+    mixSlider.setBounds (mixArea.removeFromBottom (S (30)));
     controls.removeFromLeft (S (10));
 
     auto modeArea = controls.removeFromLeft (S (186));
     modeLabel.setBounds (modeArea.removeFromTop (S (14)));
-    modeBox.setBounds (modeArea.removeFromTop (S (32)).reduced (0, S (1)));
+    modeBox.setBounds (modeArea.removeFromBottom (S (30)).reduced (0, S (1)));
     controls.removeFromLeft (S (10));
 
-    auto mini = controls.removeFromLeft (S (76));
+    // CEILING / SHAPE / STEREO moved to the right, beside OUTPUT.
+    auto knobStrip = centre.removeFromRight (S (250)).withTrimmedTop (S (4));
+    auto mini = knobStrip.removeFromLeft (S (76));
     ceilingLabel.setBounds (mini.removeFromBottom (S (14)));
     ceilingKnob.setBounds (mini);
-    controls.removeFromLeft (S (6));
-
-    mini = controls.removeFromLeft (S (76));
+    mini = knobStrip.removeFromLeft (S (76));
     shapeLabel.setBounds (mini.removeFromBottom (S (14)));
     shapeKnob.setBounds (mini);
-    controls.removeFromLeft (S (6));
-
-    mini = controls.removeFromLeft (S (76));
+    mini = knobStrip.removeFromLeft (S (76));
     stereoLabel.setBounds (mini.removeFromBottom (S (14)));
     stereoKnob.setBounds (mini);
 
