@@ -229,41 +229,32 @@ void drawScrewedPlate (juce::Graphics& g, juce::Rectangle<float> r, float corner
 void SwedenBadge::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
-    drawScrewedPlate (g, r.reduced (1.0f), 5.0f, 2.6f);
-    r = r.reduced (5.0f);
-    const auto flag = r.removeFromLeft (42.0f).withSizeKeepingCentre (38.0f, 25.0f);
-    g.setColour (juce::Colour (0xff006aa7));
-    g.fillRect (flag);
+    drawScrewedPlate (g, r.reduced (1.0f), 6.0f, 3.0f);
+    r = r.reduced (8.0f);
+    const float flagW = juce::jmin (48.0f, r.getWidth() * 0.42f);
+    const float flagH = juce::jmin (30.0f, r.getHeight() * 0.55f);
+    const auto flag = juce::Rectangle<float> (flagW, flagH).withCentre (juce::Point<float> (r.getCentreX(), r.getY() + flagH * 0.5f + 3.0f));
+    g.setColour (juce::Colour (0xff006aa7)); g.fillRect (flag);
     g.setColour (juce::Colour (0xfffecc00));
     g.fillRect (flag.getX() + flag.getWidth() * 0.32f, flag.getY(), 5.0f, flag.getHeight());
     g.fillRect (flag.getX(), flag.getY() + flag.getHeight() * 0.43f, flag.getWidth(), 5.0f);
-    g.setColour (ui::text.withAlpha (0.18f));
-    g.drawRect (flag, 1.0f);
-
-    r.removeFromLeft (7.0f);
-    g.setFont (SonolumiLookAndFeel::uiFont (9.5f, false));
-    g.setColour (ui::muted);
-    g.drawText ("MADE IN", r.removeFromTop (r.getHeight() * 0.5f),
-                juce::Justification::bottomLeft, false);
-    g.setFont (SonolumiLookAndFeel::uiFont (11.0f, true));
-    g.setColour (ui::text);
-    g.drawText ("SWEDEN", r, juce::Justification::topLeft, false);
+    g.setColour (ui::text.withAlpha (0.18f)); g.drawRect (flag, 1.0f);
+    auto below = r.withTop (flag.getBottom() + 2.0f);
+    g.setFont (SonolumiLookAndFeel::uiFont (9.5f, false)); g.setColour (ui::muted);
+    g.drawText ("MADE IN", below.removeFromTop (below.getHeight() * 0.5f), juce::Justification::centred, false);
+    g.setFont (SonolumiLookAndFeel::uiFont (11.0f, true)); g.setColour (ui::text);
+    g.drawText ("SWEDEN", below, juce::Justification::centred, false);
 }
-
 void Tagline::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
-    drawScrewedPlate (g, r.reduced (1.0f), 5.0f, 2.4f);
-    r = r.reduced (6.0f);
-    g.setFont (SonolumiLookAndFeel::uiFont (10.0f, true));
-    g.setColour (ui::text);
-    g.drawText ("SONOLUMI AUDIO", r.removeFromTop (r.getHeight() * 0.52f),
-                juce::Justification::centredRight, false);
-    g.setFont (SonolumiLookAndFeel::uiFont (10.5f, false));
-    g.setColour (ui::cyan);
-    g.drawText ("SOUND 2 LIGHT", r, juce::Justification::topRight, false);
+    drawScrewedPlate (g, r.reduced (1.0f), 6.0f, 3.0f);
+    r = r.reduced (8.0f);
+    g.setFont (SonolumiLookAndFeel::uiFont (10.0f, true)); g.setColour (ui::text);
+    g.drawText ("SONOLUMI AUDIO", r.removeFromTop (r.getHeight() * 0.5f), juce::Justification::centred, false);
+    g.setFont (SonolumiLookAndFeel::uiFont (10.5f, false)); g.setColour (ui::cyan);
+    g.drawText ("SOUND 2 LIGHT", r, juce::Justification::centred, false);
 }
-
 MainDisplay::MainDisplay (SonolumiClipperAudioProcessor& p)
     : processor (p)
 {
@@ -454,8 +445,10 @@ void MainDisplay::paint (juce::Graphics& g)
     drawSpectrum (g, plot);
     drawCeiling (g, plot);
 
-    auto transferArea = plot.removeFromBottom (78.0f).removeFromLeft (210.0f);
-    drawTransfer (g, transferArea);
+    auto hud = plot.reduced (6.0f);
+    auto bottom = hud.removeFromBottom (92.0f);
+    drawTransfer (g, bottom.removeFromLeft (216.0f));
+    drawScope (g, bottom.removeFromRight (236.0f));
 }
 
 void MainDisplay::drawCrossovers (juce::Graphics& g, juce::Rectangle<float> plot)
@@ -564,6 +557,13 @@ void MainDisplay::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> plot)
     g.setColour (ui::cyan.withAlpha (0.9f));
     g.strokePath (outline, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved,
                                                  juce::PathStrokeType::rounded));
+    // Dreamy multi-colour high-res bloom while active.
+    g.setColour (ui::purple.withAlpha (0.16f));
+    g.strokePath (outline, juce::PathStrokeType (11.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (ui::cyan.withAlpha (0.20f));
+    g.strokePath (outline, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (juce::Colours::white.withAlpha (0.55f));
+    g.strokePath (outline, juce::PathStrokeType (0.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 void MainDisplay::drawCeiling (juce::Graphics& g, juce::Rectangle<float> plot)
@@ -637,28 +637,6 @@ void MainDisplay::drawCeiling (juce::Graphics& g, juce::Rectangle<float> plot)
     const std::array<float, 4> centres {
         (20.0f + x1) * 0.5f, (x1 + x2) * 0.5f, (x2 + x3) * 0.5f, (x3 + 20000.0f) * 0.5f
     };
-
-    for (int i = 0; i < 4; ++i)
-    {
-        const auto gr = processor.getEngine().getBandGainReduction (i);
-        const auto gain = gains[(size_t) i];
-        const auto text = (multiband && gr > 0.05f)
-            ? juce::String ("-") + juce::String (gr, 1) + " dB"
-            : juce::String (gain >= 0.0f ? "+" : "") + juce::String (gain, 1) + " dB";
-
-        const auto x = xForFrequency (centres[(size_t) i], plot);
-        const auto y = yForDb (ceilingDb + gain) + 32.0f;
-        const auto pill = juce::Rectangle<float> (x - 28.0f, y, 56.0f, 15.0f);
-
-        g.setColour (ui::background.withAlpha (0.82f));
-        g.fillRoundedRectangle (pill, 3.0f);
-        g.setColour (ui::orange.withAlpha (0.75f));
-        g.drawRoundedRectangle (pill, 3.0f, 0.9f);
-
-        g.setFont (SonolumiLookAndFeel::monoFont (8.5f));
-        g.setColour (ui::orange.withAlpha (0.95f));
-        g.drawText (text, pill, juce::Justification::centred, false);
-    }
 }
 
 void MainDisplay::drawTransfer (juce::Graphics& g, juce::Rectangle<float> area)
@@ -1147,6 +1125,8 @@ void BandStrip::timerCallback()
 void BandStrip::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
+    const bool mbOn = rawValue (processor, params::multiband) > 0.5f;
+    const float dim = mbOn ? 1.0f : 0.35f;
     g.setColour (ui::panelDark.withAlpha (0.72f));
     g.fillRoundedRectangle (r, 5.0f);
     g.setColour (active ? ui::cyanDim.withAlpha (0.4f) : ui::muted.withAlpha (0.2f));
@@ -1165,12 +1145,9 @@ void BandStrip::paint (juce::Graphics& g)
     const auto high = band == 0 ? x1 : (band == 1 ? x2 : (band == 2 ? x3 : 20000.0f));
     g.setColour (ui::muted);
     g.setFont (SonolumiLookAndFeel::monoFont (8.0f));
-    g.drawText (frequencyLabel (low) + " GÇô " + frequencyLabel (high), title,
-                juce::Justification::centredRight, false);
-
     const auto gainId = juce::String ("bandGain") + juce::String (band + 1);
     const auto gain = rawValue (processor, gainId.toRawUTF8());
-    g.setColour (ui::orange.withAlpha (0.85f));
+    g.setColour (ui::orange.withAlpha (0.85f * dim));
     g.drawText (juce::String (gain, 1) + " dB",
                 r.reduced (7.0f).removeFromBottom (12.0f), juce::Justification::centredRight, false);
 }
