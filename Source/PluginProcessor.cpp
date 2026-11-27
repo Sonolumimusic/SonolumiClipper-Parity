@@ -255,6 +255,8 @@ void SonolumiClipperAudioProcessor::changeProgramName (int, const juce::String&)
 void SonolumiClipperAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
+    for (auto* id : { params::input, params::ceiling, params::output, params::mix, params::shape, params::stereo, params::mode, params::oversampling, params::phase, params::multiband, params::midSide, params::delta, params::link, params::crossover1, params::crossover2, params::crossover3, params::bandSolo, params::power, params::bandMode1, params::bandMode2, params::bandMode3, params::bandMode4, params::bandGain1, params::bandGain2, params::bandGain3, params::bandGain4, params::bandMute1, params::bandMute2, params::bandMute3, params::bandMute4 })
+        if (auto* p = apvts.getParameter (id)) state.setProperty (juce::String ("pv_") + id, p->getValue(), nullptr);
     state.setProperty ("abIsB", abIsB, nullptr);
     state.setProperty ("program", currentProgram, nullptr);
 
@@ -271,6 +273,12 @@ void SonolumiClipperAudioProcessor::setStateInformation (const void* data, int s
 
     auto tree = juce::ValueTree::fromXml (*xml);
     apvts.replaceState (tree);
+    for (auto* id : { params::input, params::ceiling, params::output, params::mix, params::shape, params::stereo, params::mode, params::oversampling, params::phase, params::multiband, params::midSide, params::delta, params::link, params::crossover1, params::crossover2, params::crossover3, params::bandSolo, params::power, params::bandMode1, params::bandMode2, params::bandMode3, params::bandMode4, params::bandGain1, params::bandGain2, params::bandGain3, params::bandGain4, params::bandMute1, params::bandMute2, params::bandMute3, params::bandMute4 })
+        if (auto* p = apvts.getParameter (id))
+        {
+            const auto key = juce::String ("pv_") + id;
+            if (tree.hasProperty (key)) p->setValueNotifyingHost ((float) tree.getProperty (key));
+        }
 
     const auto savedAB = (bool) tree.getProperty ("abIsB", false);
     currentProgram = juce::jlimit (0, getNumPrograms() - 1, (int) tree.getProperty ("program", 0));

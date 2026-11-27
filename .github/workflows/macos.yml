@@ -1,0 +1,39 @@
+name: macOS installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get JUCE
+        run: |
+          git clone --depth 1 https://github.com/juce-framework/JUCE.git third_party/JUCE
+          git -C third_party/JUCE fetch --depth 1 origin 654bdbc7a9db0dae90849b44abe91f339e9f0768
+          git -C third_party/JUCE checkout FETCH_HEAD
+      - name: Configure & build
+        run: |
+          cmake -S . -B build -G Xcode -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          cmake --build build --config Release --target SonolumiClipper_VST3 SonolumiClipper_Standalone
+      - name: Make macOS installer package
+        run: |
+          set -e
+          STAGE="$RUNNER_TEMP/pkgroot"
+          mkdir -p "$STAGE/Applications" \
+                   "$STAGE/Library/Audio/Plug-Ins/VST3" \
+                   "$STAGE/Library/Audio/Plug-Ins/Components"
+          cp -R "build/SonolumiClipper_artefacts/Release/VST3/Sonolumi Clipper.vst3" "$STAGE/Library/Audio/Plug-Ins/VST3/"
+          cp -R "build/SonolumiClipper_artefacts/Release/AU/Sonolumi Clipper.component" "$STAGE/Library/Audio/Plug-Ins/Components/" 2>/dev/null || true
+          cp -R "build/SonolumiClipper_artefacts/Release/Standalone/Sonolumi Clipper.app" "$STAGE/Applications/" 2>/dev/null || true
+          pkgbuild --root "$STAGE" --identifier com.sonolumi.clipper --version 1.0.0 --install-location / "SonolumiClipper-1.0.0-macos.pkg"
+          ditto -c -k --sequesterRsrc --keepParent "SonolumiClipper-1.0.0-macos.pkg" "SonolumiClipper-1.0.0-macos-pkg.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SonolumiClipper-1.0.0-macOS
+          path: |
+            SonolumiClipper-1.0.0-macos.pkg
+            SonolumiClipper-1.0.0-macos-pkg.zip
