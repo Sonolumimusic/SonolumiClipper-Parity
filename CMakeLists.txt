@@ -121,3 +121,9 @@ target_link_libraries(SonolumiLuminosityTest
 )
 
 juce_generate_juce_header(SonolumiLuminosityTest)
+
+juce_add_console_app(SonoMaterialProbe PRODUCT_NAME "Sono Material Probe")
+target_sources(SonoMaterialProbe PRIVATE Tests/MaterialProbe.cpp)
+target_include_directories(SonoMaterialProbe PRIVATE Source)
+target_link_libraries(SonoMaterialProbe PRIVATE juce::juce_dsp juce::juce_audio_basics juce::juce_core juce::juce_recommended_config_flags)
+juce_generate_juce_header(SonoMaterialProbe)
