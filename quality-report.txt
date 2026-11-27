@@ -1,0 +1,14 @@
+Sonolumi Clipper quality probe
+
+Ceiling overshoot (all 10 modes, +12 dB) = -0.042 dB (worst: GUITAR AMP)  [PASS]
+Aliasing >20 kHz, hard clip, 1x = -43.2 dBc  [OK]
+Aliasing >20 kHz, hard clip, 4x = -62.8 dBc  [CLEAN]
+Aliasing >20 kHz, hard clip, 32x = -56.3 dBc  [OK]
+Bypass (mix 0%) error vs delayed input = -156.6 dBFS  [BIT-CLEAN]
+Reported vs measured latency (4x) = 6 / 6 samples  [MATCH]
+Stereo width 0%: L-R residual = -150.5 dBFS  [MONO]
+Stereo width 200% vs 100% side gain = 6.02 dB  [PASS]
+Residual DC (asymmetric guitar-amp) = -42.8 dBFS  [CHECK]
+4-band split + recombine peak = -1.00 dB  [PASS]
+CPU, stereo @48 kHz, 4x = 1.2 % of one core  [LIGHT]
+CPU, stereo @48 kHz, 32x = 9.1 % of one core  [LIGHT]

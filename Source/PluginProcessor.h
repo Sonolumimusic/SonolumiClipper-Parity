@@ -1,0 +1,93 @@
+#pragma once
+
+#include "DSP.h"
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_utils/juce_audio_utils.h>
+
+namespace sonolumi
+{
+
+class SonolumiClipperAudioProcessor final : public juce::AudioProcessor,
+                                            private juce::AsyncUpdater,
+                                            private juce::AudioProcessorValueTreeState::Listener
+{
+public:
+    SonolumiClipperAudioProcessor();
+    ~SonolumiClipperAudioProcessor() override;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override;
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return JucePlugin_Name; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.1; }
+
+    int getNumPrograms() override;
+    int getCurrentProgram() override;
+    void setCurrentProgram (int index) override;
+    const juce::String getProgramName (int index) override;
+    void changeProgramName (int index, const juce::String& newName) override;
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    juce::AudioProcessorValueTreeState apvts;
+
+    ClipperEngine& getEngine() noexcept { return engine; }
+    const ClipperEngine& getEngine() const noexcept { return engine; }
+
+    void toggleAB();
+    bool isB() const noexcept { return abIsB; }
+
+    enum class ScopeSource { input, output };
+    void getScopeSamples (float* destination, int numSamples,
+                          ScopeSource source = ScopeSource::output) const noexcept;
+    int getCurrentLatencySamples() const noexcept { return latencySamples.load(); }
+
+    juce::StringArray getPresetNames() const;
+    void selectPreset (int index);
+    int getSelectedPreset() const noexcept { return currentProgram; }
+
+private:
+    void handleAsyncUpdate() override;
+    void parameterChanged (const juce::String& parameterID, float newValue) override;
+    void applyLinkCompensation();
+    ClipParameters readParameters() const;
+    int getLatencyForCurrentSettings() const;
+    void applyPreset (int index);
+    void resetABSnapshots();
+
+    float getParameterValue (const char* id) const;
+    void setParameterValue (const char* id, float value);
+
+    ClipperEngine engine;
+    std::atomic<int> latencySamples { 0 };
+    int lastOversampling = -1;
+    int lastPhase = -1;
+
+    bool linkEngaged = false;
+    bool updatingLink = false;
+    float linkTrimDb = 0.0f;
+
+    static constexpr int scopeSize = 4096;
+    std::array<float, scopeSize> scopeBuffer {};
+    std::array<float, scopeSize> inputScopeBuffer {};
+    std::atomic<int> scopeWrite { 0 };
+    std::atomic<int> inputScopeWrite { 0 };
+
+    juce::ValueTree stateA, stateB;
+    bool abIsB = false;
+    int currentProgram = 0;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SonolumiClipperAudioProcessor)
+};
+
+} // namespace sonolumi

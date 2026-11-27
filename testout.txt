@@ -1,0 +1,36 @@
+
+Sonolumi Clipper — offline quality probe
+=========================================
+
+[stage] ceiling
+    HARD           overshoot +0.26 dB
+    SMOOTH         overshoot +0.26 dB
+    CRISP          overshoot +0.24 dB
+    TUBE           overshoot +0.39 dB
+    TAPE           overshoot +0.38 dB
+    GERMANIUM      overshoot +0.39 dB
+    SILICON        overshoot +0.20 dB
+    BROKEN SPEAKER overshoot +0.27 dB
+    GUITAR AMP     overshoot +0.50 dB
+    SOFT PRO       overshoot +0.21 dB
+Ceiling overshoot (all 10 modes, +12 dB)   0.505 dB (worst: GUITAR AMP) CHECK
+[stage] aliasing
+Aliasing >20 kHz, hard clip, 1x            -48.8 dBc                    OK
+Aliasing >20 kHz, hard clip, 4x            -68.3 dBc                    CLEAN
+Aliasing >20 kHz, hard clip, 32x           -69.3 dBc                    CLEAN
+[stage] bypass
+Bypass (mix 0%) error vs delayed input     -156.6 dBFS                  BIT-CLEAN
+[stage] latency
+Reported vs measured latency (4x)          6 / 6 samples                MATCH
+[stage] mid/side
+Stereo width 0%: L-R residual              -150.5 dBFS                  MONO
+Stereo width 200% vs 100% side gain        4.97 dB                      CHECK
+[stage] dc
+Residual DC (asymmetric guitar-amp)        -41.7 dBFS                   CHECK
+[stage] multiband
+4-band split + recombine peak              1.57 dB                      CHECK
+[stage] cpu
+CPU, stereo @48 kHz, 4x                    0.9 % of one core            LIGHT
+CPU, stereo @48 kHz, 32x                   6.5 % of one core            LIGHT
+
+Done.

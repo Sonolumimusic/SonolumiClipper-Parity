@@ -1,0 +1,1188 @@
+#include "Components.h"
+#include "PluginProcessor.h"
+#include "ParameterIDs.h"
+#include "ClipModes.h"
+
+#include <JuceHeader.h>
+
+namespace sonolumi
+{
+
+namespace
+{
+float rawValue (const SonolumiClipperAudioProcessor& processor, const char* id)
+{
+    if (auto* v = processor.apvts.getRawParameterValue (id))
+        return v->load();
+    return 0.0f;
+}
+
+juce::String frequencyLabel (float hz)
+{
+    if (hz >= 1000.0f)
+        return juce::String (hz / 1000.0f, hz >= 10000.0f ? 1 : 2) + " kHz";
+    return juce::String (juce::roundToInt (hz)) + " Hz";
+}
+} // namespace
+
+void Screw::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat().reduced (1.5f);
+
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.fillEllipse (r.translated (0.0f, 1.2f));
+
+    juce::ColourGradient grad (ui::metalLight.brighter (0.15f), r.getX(), r.getY(),
+                               ui::panelDark, r.getRight(), r.getBottom(), false);
+    grad.addColour (0.45, ui::metal);
+    g.setGradientFill (grad);
+    g.fillEllipse (r);
+
+    g.setColour (juce::Colours::black.withAlpha (0.8f));
+    g.drawEllipse (r, 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.18f));
+    g.drawEllipse (r.reduced (1.2f), 0.8f);
+
+    // Recessed slot.
+    const auto slot = r.reduced (r.getWidth() * 0.22f, r.getHeight() * 0.34f);
+    g.setColour (ui::background.withAlpha (0.9f));
+    g.fillRoundedRectangle (slot, 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    g.drawLine (slot.getX(), slot.getBottom(), slot.getRight(), slot.getY(), 0.8f);
+}
+
+void Handle::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat().reduced (1.5f);
+
+    g.setColour (juce::Colours::black.withAlpha (0.5f));
+    g.fillRoundedRectangle (r.translated (0.0f, 1.5f), 7.0f);
+
+    juce::ColourGradient grad (ui::metalLight.brighter (0.2f), r.getX(), r.getY(),
+                               ui::panelDark, r.getRight(), r.getBottom(), false);
+    grad.addColour (0.35, ui::metal);
+    grad.addColour (0.75, ui::panelDark.brighter (0.2f));
+    g.setGradientFill (grad);
+    g.fillRoundedRectangle (r, 7.0f);
+
+    g.setColour (juce::Colours::black.withAlpha (0.7f));
+    g.drawRoundedRectangle (r, 7.0f, 1.4f);
+    g.setColour (juce::Colours::white.withAlpha (0.16f));
+    g.drawLine (r.getX() + 3.5f, r.getY() + 8.0f, r.getX() + 3.5f, r.getBottom() - 8.0f, 1.2f);
+
+    // Machined ridges.
+    for (float y = r.getY() + 10.0f; y < r.getBottom() - 8.0f; y += 5.0f)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.22f));
+        g.drawLine (r.getX() + 2.0f, y, r.getRight() - 2.0f, y, 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.drawLine (r.getX() + 2.0f, y + 1.0f, r.getRight() - 2.0f, y + 1.0f, 1.0f);
+    }
+}
+
+SonolumiLogo::SonolumiLogo()
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    startTimerHz (30);
+}
+
+void SonolumiLogo::setPowerState (bool shouldBeOn, bool)
+{
+    if (powerOn != shouldBeOn)
+    {
+        powerOn = shouldBeOn;
+        repaint();
+    }
+}
+
+void SonolumiLogo::mouseDown (const juce::MouseEvent&)
+{
+    if (onPowerToggle != nullptr)
+        onPowerToggle();
+}
+
+void SonolumiLogo::mouseEnter (const juce::MouseEvent&) { repaint(); }
+void SonolumiLogo::mouseExit (const juce::MouseEvent&) { repaint(); }
+
+void SonolumiLogo::timerCallback()
+{
+    glowPhase += 0.09f;
+    if (glowPhase > juce::MathConstants<float>::twoPi)
+        glowPhase -= juce::MathConstants<float>::twoPi;
+
+    if (powerOn)
+        repaint();
+}
+
+void SonolumiLogo::paint (juce::Graphics& g)
+{
+    auto area = getLocalBounds().toFloat();
+    const auto logo = SonolumiLookAndFeel::logoFont (juce::jlimit (20.0f, 34.0f, area.getHeight() * 0.58f));
+    const auto clipperFont = SonolumiLookAndFeel::uiFont (juce::jlimit (9.0f, 14.0f, area.getHeight() * 0.22f), false);
+
+    const auto hovered = isMouseOver();
+    const auto pulse = 0.72f + 0.28f * std::sin (glowPhase);
+    const auto lit = powerOn ? (0.55f + 0.45f * pulse) : 0.12f;
+    const auto textAlpha = powerOn ? 1.0f : 0.35f;
+    const auto cyan = powerOn ? ui::cyan : ui::muted;
+
+    const juce::String son ("SON"), lumi ("LUMI"), clipper ("CLIPPER");
+    const auto sonWidth = juce::GlyphArrangement::getStringWidth (logo, son);
+    const auto lumiWidth = juce::GlyphArrangement::getStringWidth (logo, lumi);
+    const auto clipperWidth = juce::GlyphArrangement::getStringWidth (clipperFont, clipper);
+    const auto oSize = logo.getHeight() * 0.62f;
+    const auto gap = logo.getHeight() * 0.10f;
+    const auto total = sonWidth + oSize + lumiWidth + gap * 2.0f + clipperWidth;
+
+    auto x = area.getCentreX() - total * 0.5f;
+    const auto textY = area.getCentreY() - logo.getHeight() * 0.52f;
+
+    g.setFont (logo);
+    g.setColour (ui::text.withAlpha (textAlpha));
+    g.drawText (son, juce::Rectangle<float> (x, textY, sonWidth + 2.0f, logo.getHeight()),
+                juce::Justification::centredLeft, false);
+    x += sonWidth + gap;
+
+    const auto oCentre = juce::Point<float> (x + oSize * 0.5f, area.getCentreY() + 1.0f);
+    const auto oRadius = oSize * 0.5f;
+    const auto glowStep = juce::jmax (2.0f, oRadius * 0.18f);
+
+    for (int i = 7; i >= 1; --i)
+    {
+        g.setColour (cyan.withAlpha ((0.014f + 0.012f * (hovered ? 1.0f : 0.0f)) * (float) i * lit));
+        g.fillEllipse (oCentre.x - oRadius - (float) i * glowStep,
+                       oCentre.y - oRadius - (float) i * glowStep,
+                       oRadius * 2.0f + (float) i * glowStep * 2.0f,
+                       oRadius * 2.0f + (float) i * glowStep * 2.0f);
+    }
+
+    // Lit glass disc.
+    juce::ColourGradient disc (cyan.brighter (0.35f), oCentre.x - oRadius * 0.3f, oCentre.y - oRadius * 0.5f,
+                               cyan.withAlpha (0.05f), oCentre.x + oRadius * 0.4f, oCentre.y + oRadius * 0.6f, true);
+    disc.addColour (0.45, cyan.withAlpha (powerOn ? 0.55f : 0.08f));
+    g.setGradientFill (disc);
+    g.fillEllipse (oCentre.x - oRadius, oCentre.y - oRadius, oRadius * 2.0f, oRadius * 2.0f);
+
+    g.setColour (cyan.withAlpha (powerOn ? 0.45f + 0.5f * pulse : 0.35f));
+    g.drawEllipse (oCentre.x - oRadius, oCentre.y - oRadius, oRadius * 2.0f, oRadius * 2.0f,
+                   juce::jmax (2.0f, oRadius * 0.16f));
+    g.setColour (juce::Colours::white.withAlpha (powerOn ? 0.9f : 0.18f));
+    g.drawEllipse (oCentre.x - oRadius * 0.55f, oCentre.y - oRadius * 0.55f,
+                   oRadius * 1.1f, oRadius * 1.1f, 1.2f);
+    g.setColour (juce::Colours::white.withAlpha (powerOn ? 1.0f : 0.22f));
+    g.fillEllipse (oCentre.x - oRadius * 0.14f, oCentre.y - oRadius * 0.14f,
+                   oRadius * 0.28f, oRadius * 0.28f);
+
+    // Glass reflection.
+    g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.22f * (powerOn ? 1.0f : 0.3f)),
+                                             oCentre.x, oCentre.y - oRadius,
+                                             juce::Colours::transparentWhite,
+                                             oCentre.x, oCentre.y, false));
+    g.fillEllipse (oCentre.x - oRadius * 0.78f, oCentre.y - oRadius * 0.85f,
+                   oRadius * 1.5f, oRadius * 0.75f);
+
+    x += oSize + gap;
+    g.setFont (logo);
+    g.setColour (ui::text.withAlpha (textAlpha));
+    g.drawText (lumi, juce::Rectangle<float> (x, textY, lumiWidth, logo.getHeight()),
+                juce::Justification::centredLeft, false);
+
+    x += lumiWidth + gap * 2.0f;
+    g.setFont (clipperFont);
+    g.setColour (ui::muted.withAlpha (powerOn ? 1.0f : 0.4f));
+    g.drawText (clipper, juce::Rectangle<float> (x, area.getCentreY() - clipperFont.getHeight() * 0.55f,
+                                                 clipperWidth + 4.0f, clipperFont.getHeight()),
+                juce::Justification::centredLeft, false);
+}
+
+void SwedenBadge::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    const auto flag = r.removeFromLeft (42.0f).withSizeKeepingCentre (38.0f, 25.0f);
+    g.setColour (juce::Colour (0xff006aa7));
+    g.fillRect (flag);
+    g.setColour (juce::Colour (0xfffecc00));
+    g.fillRect (flag.getX() + flag.getWidth() * 0.32f, flag.getY(), 5.0f, flag.getHeight());
+    g.fillRect (flag.getX(), flag.getY() + flag.getHeight() * 0.43f, flag.getWidth(), 5.0f);
+    g.setColour (ui::text.withAlpha (0.18f));
+    g.drawRect (flag, 1.0f);
+
+    r.removeFromLeft (7.0f);
+    g.setFont (SonolumiLookAndFeel::uiFont (9.5f, false));
+    g.setColour (ui::muted);
+    g.drawText ("MADE IN", r.removeFromTop (r.getHeight() * 0.5f),
+                juce::Justification::bottomLeft, false);
+    g.setFont (SonolumiLookAndFeel::uiFont (11.0f, true));
+    g.setColour (ui::text);
+    g.drawText ("SWEDEN", r, juce::Justification::topLeft, false);
+}
+
+void Tagline::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    g.setFont (SonolumiLookAndFeel::uiFont (10.0f, true));
+    g.setColour (ui::text);
+    g.drawText ("SONOLUMI AUDIO", r.removeFromTop (r.getHeight() * 0.52f),
+                juce::Justification::centredRight, false);
+    g.setFont (SonolumiLookAndFeel::uiFont (10.5f, false));
+    g.setColour (ui::cyan);
+    g.drawText ("SOUND 2 LIGHT", r, juce::Justification::topRight, false);
+}
+
+MainDisplay::MainDisplay (SonolumiClipperAudioProcessor& p)
+    : processor (p)
+{
+    setInterceptsMouseClicks (false, false);
+    smoothedDb.fill (-90.0f);
+    peakDb.fill (-90.0f);
+    startTimerHz (50);
+}
+
+void MainDisplay::timerCallback()
+{
+    repaint();
+}
+
+float MainDisplay::xForFrequency (float frequency, juce::Rectangle<float> plot) const
+{
+    const auto minF = 20.0f;
+    const auto maxF = 20000.0f;
+    const auto t = std::log (juce::jlimit (minF, maxF, frequency) / minF) / std::log (maxF / minF);
+    return plot.getX() + t * plot.getWidth();
+}
+
+float MainDisplay::frequencyForX (float x, juce::Rectangle<float> plot) const
+{
+    const auto t = juce::jlimit (0.0f, 1.0f, (x - plot.getX()) / juce::jmax (1.0f, plot.getWidth()));
+    return 20.0f * std::pow (1000.0f, t);
+}
+
+int MainDisplay::crossoverAt (juce::Point<float> position) const
+{
+    if (! lastPlot.contains (position))
+        return -1;
+
+    const std::array<float, 3> values {
+        rawValue (processor, params::crossover1),
+        rawValue (processor, params::crossover2),
+        rawValue (processor, params::crossover3)
+    };
+
+    auto best = -1;
+    auto bestDistance = 14.0f;
+
+    for (int i = 0; i < 3; ++i)
+    {
+        const auto distance = std::abs (position.x - xForFrequency (values[(size_t) i], lastPlot));
+        if (distance < bestDistance)
+        {
+            bestDistance = distance;
+            best = i;
+        }
+    }
+
+    return best;
+}
+
+void MainDisplay::setCrossover (int index, float frequency)
+{
+    if (! juce::isPositiveAndBelow (index, 3))
+        return;
+
+    const auto x1 = rawValue (processor, params::crossover1);
+    const auto x2 = rawValue (processor, params::crossover2);
+    const auto x3 = rawValue (processor, params::crossover3);
+
+    float value = frequency;
+
+    if (index == 0)
+        value = juce::jlimit (40.0f, juce::jmin (500.0f, x2 - 1.0f), value);
+    else if (index == 1)
+        value = juce::jlimit (juce::jmax (200.0f, x1 + 1.0f), juce::jmin (2500.0f, x3 - 1.0f), value);
+    else
+        value = juce::jlimit (juce::jmax (2000.0f, x2 + 1.0f), 12000.0f, value);
+
+    const auto id = index == 0 ? params::crossover1
+                  : index == 1 ? params::crossover2 : params::crossover3;
+
+    if (auto* parameter = processor.apvts.getParameter (id))
+        parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+
+    repaint();
+}
+
+void MainDisplay::mouseDown (const juce::MouseEvent& event)
+{
+    draggingCrossover = crossoverAt (event.position);
+    hoverCrossover = draggingCrossover;
+    repaint();
+}
+
+void MainDisplay::mouseDrag (const juce::MouseEvent& event)
+{
+    if (draggingCrossover < 0)
+        return;
+
+    setCrossover (draggingCrossover, frequencyForX (event.position.x, lastPlot));
+}
+
+void MainDisplay::mouseUp (const juce::MouseEvent&)
+{
+    draggingCrossover = -1;
+    repaint();
+}
+
+void MainDisplay::mouseMove (const juce::MouseEvent& event)
+{
+    const auto hover = crossoverAt (event.position);
+    setMouseCursor (hover >= 0 ? juce::MouseCursor::LeftRightResizeCursor
+                               : juce::MouseCursor::NormalCursor);
+
+    if (hover != hoverCrossover)
+    {
+        hoverCrossover = hover;
+        repaint();
+    }
+}
+
+void MainDisplay::mouseExit (const juce::MouseEvent&)
+{
+    hoverCrossover = -1;
+    setMouseCursor (juce::MouseCursor::NormalCursor);
+    repaint();
+}
+
+void MainDisplay::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    juce::ColourGradient panelGradient (ui::panelLight, r.getX(), r.getY(),
+                                        ui::panelDark, r.getRight(), r.getBottom(), false);
+    g.setGradientFill (panelGradient);
+    g.fillRoundedRectangle (r, 8.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.9f));
+    g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 2.0f);
+    g.setColour (ui::cyanDim.withAlpha (0.35f));
+    g.drawRoundedRectangle (r.reduced (3.5f), 6.0f, 1.0f);
+
+    auto inner = r.reduced (11.0f);
+    auto header = inner.removeFromTop (24.0f);
+
+    g.setFont (SonolumiLookAndFeel::monoFont (11.0f));
+    g.setColour (ui::muted);
+    g.drawText ("SPECTRUM / CLIP CEILING", header, juce::Justification::centredLeft, false);
+    g.setColour (ui::cyan.withAlpha (0.8f));
+    g.drawText ("SONOLUMI ENGINE  -+  OVERSAMPLED", header, juce::Justification::centredRight, false);
+
+    auto plot = inner.reduced (8.0f, 4.0f);
+
+    // Grid.
+    for (int i = 0; i <= 6; ++i)
+    {
+        const auto y = plot.getY() + plot.getHeight() * (float) i / 6.0f;
+        g.setColour (ui::text.withAlpha (i == 0 ? 0.13f : 0.06f));
+        g.drawLine (plot.getX(), y, plot.getRight(), y, 1.0f);
+    }
+
+    const std::array<float, 9> freqs { 40.0f, 80.0f, 120.0f, 300.0f, 1000.0f, 2500.0f, 5000.0f, 10000.0f, 15000.0f };
+    for (auto f : freqs)
+    {
+        const auto x = xForFrequency (f, plot);
+        g.setColour (ui::text.withAlpha (0.055f));
+        g.drawLine (x, plot.getY(), x, plot.getBottom(), 1.0f);
+    }
+
+    g.setFont (SonolumiLookAndFeel::monoFont (9.5f));
+    g.setColour (ui::muted.withAlpha (0.8f));
+    g.drawText ("40 Hz", juce::Rectangle<float> (xForFrequency (40.0f, plot) - 20.0f, plot.getY() - 14.0f, 40.0f, 12.0f),
+                juce::Justification::centred, false);
+    g.drawText ("120 Hz", juce::Rectangle<float> (xForFrequency (120.0f, plot) - 22.0f, plot.getY() - 14.0f, 44.0f, 12.0f),
+                juce::Justification::centred, false);
+    g.drawText ("1 kHz", juce::Rectangle<float> (xForFrequency (1000.0f, plot) - 20.0f, plot.getY() - 14.0f, 40.0f, 12.0f),
+                juce::Justification::centred, false);
+    g.drawText ("5 kHz", juce::Rectangle<float> (xForFrequency (5000.0f, plot) - 20.0f, plot.getY() - 14.0f, 40.0f, 12.0f),
+                juce::Justification::centred, false);
+    g.drawText ("15 kHz", juce::Rectangle<float> (xForFrequency (15000.0f, plot) - 22.0f, plot.getY() - 14.0f, 44.0f, 12.0f),
+                juce::Justification::centred, false);
+
+    // Crossover markers.
+    const auto x1 = rawValue (processor, params::crossover1);
+    const auto x2 = rawValue (processor, params::crossover2);
+    const auto x3 = rawValue (processor, params::crossover3);
+    for (auto f : { x1, x2, x3 })
+    {
+        const auto x = xForFrequency (f, plot);
+        g.setColour (ui::orange.withAlpha (0.28f));
+        for (float y = plot.getY(); y < plot.getBottom(); y += 7.0f)
+            g.drawLine (x, y, x, juce::jmin (y + 3.0f, plot.getBottom()), 1.0f);
+    }
+
+    drawSpectrum (g, plot);
+    drawCeiling (g, plot);
+
+    auto transferArea = plot.removeFromBottom (78.0f).removeFromLeft (210.0f);
+    drawTransfer (g, transferArea);
+}
+
+void MainDisplay::drawCrossovers (juce::Graphics& g, juce::Rectangle<float> plot)
+{
+    const std::array<float, 3> values {
+        rawValue (processor, params::crossover1),
+        rawValue (processor, params::crossover2),
+        rawValue (processor, params::crossover3)
+    };
+    const std::array<juce::Colour, 3> colours { ui::cyan, ui::green, ui::orange };
+    const std::array<const char*, 3> names { "X1", "X2", "X3" };
+
+    for (int i = 0; i < 3; ++i)
+    {
+        const auto x = xForFrequency (values[(size_t) i], plot);
+        const auto emphasised = i == draggingCrossover || i == hoverCrossover;
+        const auto colour = colours[(size_t) i];
+
+        // Dashed band divider.
+        g.setColour (colour.withAlpha (emphasised ? 0.85f : 0.38f));
+        for (float y = plot.getY() + 20.0f; y < plot.getBottom(); y += 7.0f)
+            g.drawLine (x, y, x, juce::jmin (y + 3.0f, plot.getBottom()),
+                        emphasised ? 1.6f : 1.0f);
+
+        // Grab handle at the top edge.
+        juce::Path grip;
+        grip.startNewSubPath (x - 5.0f, plot.getY() + 1.0f);
+        grip.lineTo (x + 5.0f, plot.getY() + 1.0f);
+        grip.lineTo (x, plot.getY() + 8.0f);
+        grip.closeSubPath();
+        g.setColour (colour.withAlpha (emphasised ? 1.0f : 0.75f));
+        g.fillPath (grip);
+
+        // Exact frequency read-out.
+        const auto text = juce::String (names[(size_t) i]) + "  " + frequencyLabel (values[(size_t) i]);
+        const auto width = emphasised ? 86.0f : 76.0f;
+        const juce::Rectangle<float> pill (x - width * 0.5f, plot.getY() + 10.0f, width, 15.0f);
+
+        g.setColour (ui::background.withAlpha (0.9f));
+        g.fillRoundedRectangle (pill, 3.5f);
+        g.setColour (colour.withAlpha (emphasised ? 0.95f : 0.55f));
+        g.drawRoundedRectangle (pill, 3.5f, emphasised ? 1.2f : 0.8f);
+        g.setFont (SonolumiLookAndFeel::monoFont (8.5f));
+        g.setColour (colour.withAlpha (emphasised ? 1.0f : 0.85f));
+        g.drawText (text, pill, juce::Justification::centred, false);
+    }
+}
+
+void MainDisplay::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> plot)
+{
+    std::fill (fftData.begin(), fftData.end(), 0.0f);
+    processor.getScopeSamples (fftData.data(), 2048);
+    window.multiplyWithWindowingTable (fftData.data(), 2048);
+    fft.performFrequencyOnlyForwardTransform (fftData.data());
+
+    const auto sampleRate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 48000.0;
+    const auto bins = 1024;
+
+    juce::Path spectrum;
+    spectrum.startNewSubPath (plot.getX(), plot.getBottom());
+
+    const auto steps = juce::jmax (2, (int) plot.getWidth() / 2);
+    auto peakMagnitude = 0.0f;
+
+    for (int i = 0; i <= steps; ++i)
+    {
+        const auto t = (float) i / (float) steps;
+        const auto freq = 20.0f * std::pow (1000.0f, t);
+        const auto bin = juce::jlimit (0, bins - 1, (int) std::round (freq / (float) (sampleRate * 0.5) * (float) bins));
+        const auto magnitude = juce::jmax (1.0e-7f, fftData[(size_t) bin]);
+        peakMagnitude = juce::jmax (peakMagnitude, magnitude);
+        const auto db = juce::jlimit (-80.0f, 6.0f, 20.0f * std::log10 (magnitude / 256.0f));
+        const auto y = juce::jmap (db, -80.0f, 6.0f, plot.getBottom(), plot.getY() + 4.0f);
+        spectrum.lineTo (plot.getX() + t * plot.getWidth(), y);
+    }
+
+    spectrum.lineTo (plot.getRight(), plot.getBottom());
+    spectrum.closeSubPath();
+
+    // Keep the plot clean when there is no signal.
+    if (peakMagnitude < 2.0e-4f)
+        return;
+
+    juce::ColourGradient fill (ui::purple.withAlpha (0.35f), plot.getCentreX(), plot.getBottom(),
+                               ui::cyan.withAlpha (0.1f), plot.getCentreX(), plot.getY(), false);
+    fill.addColour (0.35, ui::cyan.withAlpha (0.2f));
+    g.setGradientFill (fill);
+    g.fillPath (spectrum);
+
+    juce::Path outline;
+    outline.startNewSubPath (plot.getX(), plot.getBottom());
+    for (int i = 0; i <= steps; ++i)
+    {
+        const auto t = (float) i / (float) steps;
+        const auto freq = 20.0f * std::pow (1000.0f, t);
+        const auto bin = juce::jlimit (0, bins - 1, (int) std::round (freq / (float) (sampleRate * 0.5) * (float) bins));
+        const auto magnitude = juce::jmax (1.0e-7f, fftData[(size_t) bin]);
+        const auto db = juce::jlimit (-80.0f, 6.0f, 20.0f * std::log10 (magnitude / 256.0f));
+        const auto y = juce::jmap (db, -80.0f, 6.0f, plot.getBottom(), plot.getY() + 4.0f);
+        outline.lineTo (plot.getX() + t * plot.getWidth(), y);
+    }
+
+    g.setColour (ui::cyan.withAlpha (0.12f));
+    g.strokePath (outline, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+    g.setColour (ui::cyan.withAlpha (0.9f));
+    g.strokePath (outline, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+}
+
+void MainDisplay::drawCeiling (juce::Graphics& g, juce::Rectangle<float> plot)
+{
+    const auto gains = std::array<float, 4> {
+        rawValue (processor, params::bandGain1),
+        rawValue (processor, params::bandGain2),
+        rawValue (processor, params::bandGain3),
+        rawValue (processor, params::bandGain4)
+    };
+
+    const auto x1 = rawValue (processor, params::crossover1);
+    const auto x2 = rawValue (processor, params::crossover2);
+    const auto x3 = rawValue (processor, params::crossover3);
+    const auto ceilingDb = rawValue (processor, params::ceiling);
+    const auto multiband = rawValue (processor, params::multiband) > 0.5f;
+
+    const auto yForDb = [&plot] (float db)
+    {
+        return juce::jmap (juce::jlimit (-90.0f, 6.0f, db), -90.0f, 6.0f,
+                           plot.getBottom(), plot.getY() + 3.0f);
+    };
+
+    const auto steps = juce::jmax (2, (int) plot.getWidth() / 3);
+
+    juce::Path ceiling;
+
+    for (int i = 0; i <= steps; ++i)
+    {
+        const auto t = (float) i / (float) steps;
+        const auto freq = 20.0f * std::pow (1000.0f, t);
+        const auto band = freq < x1 ? 0 : (freq < x2 ? 1 : (freq < x3 ? 2 : 3));
+        const auto y = yForDb (ceilingDb + gains[(size_t) band]);
+        const auto x = plot.getX() + t * plot.getWidth();
+
+        if (i == 0)
+            ceiling.startNewSubPath (x, y);
+        else
+            ceiling.lineTo (x, y);
+    }
+
+    // Forbidden-zone tint above the threshold.
+    {
+        auto zone = ceiling;
+        zone.lineTo (plot.getRight(), plot.getY());
+        zone.lineTo (plot.getX(), plot.getY());
+        zone.closeSubPath();
+
+        juce::ColourGradient tint (ui::red.withAlpha (0.10f), plot.getX(), plot.getY(),
+                                   ui::red.withAlpha (0.01f), plot.getX(), plot.getBottom(), false);
+        g.setGradientFill (tint);
+        g.fillPath (zone);
+    }
+
+    g.setColour (ui::red.withAlpha (0.14f));
+    g.strokePath (ceiling, juce::PathStrokeType (8.0f, juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+    g.setColour (ui::red.withAlpha (0.95f));
+    g.strokePath (ceiling, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+    g.setColour (juce::Colours::white.withAlpha (0.35f));
+    g.strokePath (ceiling, juce::PathStrokeType (0.7f, juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+
+    g.setFont (SonolumiLookAndFeel::monoFont (9.0f));
+    g.setColour (ui::red.withAlpha (0.95f));
+    g.drawText (juce::String (ceilingDb, 1) + " dB CEILING",
+                juce::Rectangle<float> (plot.getX() + 4.0f, plot.getY() - 1.0f, 150.0f, 12.0f),
+                juce::Justification::centredLeft, false);
+
+    const std::array<float, 4> centres {
+        (20.0f + x1) * 0.5f, (x1 + x2) * 0.5f, (x2 + x3) * 0.5f, (x3 + 20000.0f) * 0.5f
+    };
+
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto gr = processor.getEngine().getBandGainReduction (i);
+        const auto gain = gains[(size_t) i];
+        const auto text = (multiband && gr > 0.05f)
+            ? juce::String ("-") + juce::String (gr, 1) + " dB"
+            : juce::String (gain >= 0.0f ? "+" : "") + juce::String (gain, 1) + " dB";
+
+        const auto x = xForFrequency (centres[(size_t) i], plot);
+        const auto y = yForDb (ceilingDb + gain) + 32.0f;
+        const auto pill = juce::Rectangle<float> (x - 28.0f, y, 56.0f, 15.0f);
+
+        g.setColour (ui::background.withAlpha (0.82f));
+        g.fillRoundedRectangle (pill, 3.0f);
+        g.setColour (ui::orange.withAlpha (0.75f));
+        g.drawRoundedRectangle (pill, 3.0f, 0.9f);
+
+        g.setFont (SonolumiLookAndFeel::monoFont (8.5f));
+        g.setColour (ui::orange.withAlpha (0.95f));
+        g.drawText (text, pill, juce::Justification::centred, false);
+    }
+}
+
+void MainDisplay::drawTransfer (juce::Graphics& g, juce::Rectangle<float> area)
+{
+    area = area.reduced (2.0f);
+    g.setColour (ui::background.withAlpha (0.86f));
+    g.fillRoundedRectangle (area, 4.0f);
+    g.setColour (ui::cyanDim.withAlpha (0.35f));
+    g.drawRoundedRectangle (area, 4.0f, 1.0f);
+
+    auto inner = area.reduced (8.0f, 5.0f);
+    auto title = inner.removeFromTop (12.0f);
+    g.setFont (SonolumiLookAndFeel::monoFont (8.5f));
+    g.setColour (ui::muted);
+    g.drawText ("TRANSFER", title.removeFromLeft (52.0f), juce::Justification::centredLeft, false);
+    g.setColour (ui::cyan.withAlpha (0.75f));
+    g.drawText (getClipModeName ((int) rawValue (processor, params::mode)), title,
+                juce::Justification::centredRight, false);
+
+    const auto plot = inner.reduced (2.0f);
+    g.setColour (ui::text.withAlpha (0.08f));
+    g.drawLine (plot.getX(), plot.getCentreY(), plot.getRight(), plot.getCentreY(), 1.0f);
+    g.drawLine (plot.getCentreX(), plot.getY(), plot.getCentreX(), plot.getBottom(), 1.0f);
+
+    juce::Path diagonal;
+    diagonal.startNewSubPath (plot.getX(), plot.getBottom());
+    diagonal.lineTo (plot.getRight(), plot.getY());
+    g.setColour (ui::muted.withAlpha (0.25f));
+    g.strokePath (diagonal, juce::PathStrokeType (1.0f));
+
+    const auto mode = (ClipMode) juce::jlimit (0, numClipModes - 1, (int) rawValue (processor, params::mode));
+    const auto shape = rawValue (processor, params::shape);
+
+    juce::Path curve;
+    const auto steps = juce::jmax (2, (int) plot.getWidth());
+
+    for (int i = 0; i <= steps; ++i)
+    {
+        const auto t = (float) i / (float) steps;
+        const auto x = juce::jmap (t, -1.4f, 1.4f);
+        const auto y = clipSample (x, mode, shape * 0.01f);
+        const auto px = plot.getX() + t * plot.getWidth();
+        const auto py = juce::jmap (y, -1.05f, 1.05f, plot.getBottom(), plot.getY());
+        if (i == 0)
+            curve.startNewSubPath (px, py);
+        else
+            curve.lineTo (px, py);
+    }
+
+    g.setColour (ui::cyan.withAlpha (0.15f));
+    g.strokePath (curve, juce::PathStrokeType (4.0f));
+    g.setColour (ui::cyan);
+    g.strokePath (curve, juce::PathStrokeType (1.2f));
+
+    // Live operating point on the curve, driven by the input level.
+    const auto inputLevel = juce::jlimit (0.0f, 1.0f,
+        juce::Decibels::gainToDecibels (processor.getEngine().getInputPeak(), -60.0f) / 60.0f + 1.0f);
+    const auto dotX = juce::jmap (inputLevel, 0.0f, 1.0f, -1.4f, 1.4f);
+    const auto dotY = clipSample (dotX, mode, shape * 0.01f);
+    const auto dotPx = plot.getX() + juce::jmap (dotX, -1.4f, 1.4f, 0.0f, 1.0f) * plot.getWidth();
+    const auto dotPy = juce::jmap (dotY, -1.05f, 1.05f, plot.getBottom(), plot.getY());
+
+    for (int i = 3; i >= 1; --i)
+    {
+        g.setColour (ui::orange.withAlpha (0.08f * (float) i));
+        g.fillEllipse (dotPx - 3.0f - (float) i * 2.0f, dotPy - 3.0f - (float) i * 2.0f,
+                       6.0f + (float) i * 4.0f, 6.0f + (float) i * 4.0f);
+    }
+
+    g.setColour (ui::orange);
+    g.fillEllipse (dotPx - 2.6f, dotPy - 2.6f, 5.2f, 5.2f);
+}
+
+void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
+{
+    area = area.reduced (2.0f);
+    g.setColour (ui::background.withAlpha (0.86f));
+    g.fillRoundedRectangle (area, 4.0f);
+    g.setColour (ui::cyanDim.withAlpha (0.35f));
+    g.drawRoundedRectangle (area, 4.0f, 1.0f);
+
+    auto inner = area.reduced (8.0f, 5.0f);
+    auto title = inner.removeFromTop (12.0f);
+    g.setFont (SonolumiLookAndFeel::monoFont (8.5f));
+    g.setColour (ui::muted);
+    g.drawText ("WAVEFORM", title.removeFromLeft (70.0f), juce::Justification::centredLeft, false);
+    g.setColour (ui::purple.withAlpha (0.85f));
+    g.drawText ("OUTPUT", title, juce::Justification::centredRight, false);
+
+    const auto plot = inner.reduced (1.0f);
+    g.setColour (ui::text.withAlpha (0.08f));
+    g.drawLine (plot.getX(), plot.getCentreY(), plot.getRight(), plot.getCentreY(), 1.0f);
+
+    std::array<float, 1024> samples {};
+    processor.getScopeSamples (samples.data(), (int) samples.size());
+
+    // Simple rising-edge trigger for a stable trace.
+    int start = 0;
+    const auto searchEnd = (int) samples.size() - (int) plot.getWidth() * 2;
+    for (int i = 1; i < searchEnd; ++i)
+    {
+        if (samples[(size_t) i - 1] <= 0.0f && samples[(size_t) i] > 0.0f)
+        {
+            start = i;
+            break;
+        }
+    }
+
+    const auto span = juce::jmax (64, (int) plot.getWidth() * 2);
+    juce::Path wave;
+    bool started = false;
+
+    for (int i = 0; i < span; ++i)
+    {
+        const auto index = juce::jlimit (0, (int) samples.size() - 1, start + i);
+        const auto x = plot.getX() + (float) i / (float) span * plot.getWidth();
+        const auto y = juce::jmap (juce::jlimit (-1.0f, 1.0f, samples[(size_t) index] * 1.1f),
+                                   -1.0f, 1.0f, plot.getBottom() - 2.0f, plot.getY() + 2.0f);
+        if (! started)
+        {
+            wave.startNewSubPath (x, y);
+            started = true;
+        }
+        else
+        {
+            wave.lineTo (x, y);
+        }
+    }
+
+    g.setColour (ui::purple.withAlpha (0.18f));
+    g.strokePath (wave, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved,
+                                              juce::PathStrokeType::rounded));
+    g.setColour (ui::cyan.withAlpha (0.9f));
+    g.strokePath (wave, juce::PathStrokeType (1.3f, juce::PathStrokeType::curved,
+                                              juce::PathStrokeType::rounded));
+}
+
+LedMeter::LedMeter (SonolumiClipperAudioProcessor& p, bool isInput)
+    : processor (p), input (isInput)
+{
+    setInterceptsMouseClicks (false, false);
+    startTimerHz (30);
+}
+
+void LedMeter::timerCallback()
+{
+    const auto peaks = input ? processor.getEngine().getInputPeaks()
+                             : processor.getEngine().getOutputPeaks();
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        const auto db = juce::Decibels::gainToDecibels (peaks[(size_t) ch], -72.0f);
+        levelDb[(size_t) ch] = db > levelDb[(size_t) ch]
+            ? db
+            : juce::jmax (-72.0f, levelDb[(size_t) ch] - 0.9f);
+        peakHoldDb[(size_t) ch] = juce::jmax (db, peakHoldDb[(size_t) ch] - 0.30f);
+    }
+
+    repaint();
+}
+
+void LedMeter::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+
+    juce::ColourGradient panelGradient (ui::panelLight, r.getX(), r.getY(),
+                                        ui::panelDark, r.getRight(), r.getBottom(), false);
+    g.setGradientFill (panelGradient);
+    g.fillRoundedRectangle (r, 6.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.8f));
+    g.drawRoundedRectangle (r, 6.0f, 1.5f);
+    g.setColour (juce::Colours::white.withAlpha (0.05f));
+    g.drawRoundedRectangle (r.reduced (1.5f), 5.0f, 0.8f);
+
+    auto inner = r.reduced (7.0f, 6.0f);
+    auto header = inner.removeFromTop (14.0f);
+
+    g.setFont (SonolumiLookAndFeel::monoFont (9.5f));
+    g.setColour (ui::muted);
+    g.drawText (input ? "INPUT" : "OUTPUT", header, juce::Justification::centred, false);
+
+    auto readout = inner.removeFromTop (22.0f);
+    const auto maxDb = juce::jmax (levelDb[0], levelDb[1]);
+
+    g.setFont (SonolumiLookAndFeel::monoFont (15.0f));
+    g.setColour (maxDb > -0.1f ? ui::red : ui::text.withAlpha (0.95f));
+    g.drawText (maxDb <= -60.0f ? "-inf dB" : juce::String (maxDb, 1) + " dB",
+                readout, juce::Justification::centred, false);
+
+    auto footer = inner.removeFromBottom (30.0f);
+    auto labels = inner.removeFromBottom (10.0f);
+    auto meter = inner.reduced (0.0f, 2.0f);
+
+    const auto scaleWidth = 26.0f;
+    auto scaleArea = meter.removeFromRight (scaleWidth);
+    const auto barGap = 5.0f;
+    const auto barsWidth = juce::jmin (meter.getWidth() - 6.0f, 50.0f);
+    const auto barWidth = (barsWidth - barGap) * 0.5f;
+    const auto barsLeft = meter.getCentreX() - barsWidth * 0.5f;
+
+    const auto leftBar = juce::Rectangle<float> (barsLeft, meter.getY(), barWidth, meter.getHeight());
+    const auto rightBar = leftBar.translated (barWidth + barGap, 0.0f);
+
+    const auto drawBar = [&] (int channel, juce::Rectangle<float> bar)
+    {
+        juce::ColourGradient empty (ui::panelDark.brighter (0.07f), bar.getX(), bar.getY(),
+                                    ui::background, bar.getX(), bar.getBottom(), false);
+        g.setGradientFill (empty);
+        g.fillRoundedRectangle (bar, 3.5f);
+        g.setColour (juce::Colours::black.withAlpha (0.75f));
+        g.drawRoundedRectangle (bar, 3.5f, 1.0f);
+
+        const auto t = juce::jlimit (0.0f, 1.0f, (levelDb[(size_t) channel] + 60.0f) / 60.0f);
+        const auto levelY = bar.getBottom() - t * bar.getHeight();
+
+        if (t > 0.002f)
+        {
+            auto fill = bar.withTop (levelY).reduced (1.5f, 0.0f);
+
+            juce::ColourGradient glowGradient (ui::cyan.withAlpha (0.35f), 0.0f, bar.getBottom(),
+                                               ui::red.withAlpha (0.35f), 0.0f, bar.getY(), false);
+            g.setGradientFill (glowGradient);
+            g.fillRoundedRectangle (fill.expanded (3.0f, 1.0f), 5.0f);
+
+            juce::ColourGradient fillGradient (ui::red, 0.0f, bar.getY(),
+                                               ui::cyan, 0.0f, bar.getBottom(), false);
+            fillGradient.addColour (0.22, ui::orange);
+            fillGradient.addColour (0.50, ui::green);
+            fillGradient.addColour (0.78, ui::cyan);
+            g.setGradientFill (fillGradient);
+            g.fillRoundedRectangle (fill, 2.5f);
+
+            g.setColour (juce::Colours::white.withAlpha (0.55f));
+            g.fillRect (fill.getX(), levelY, fill.getWidth(), 1.4f);
+        }
+
+        // LED-style segment grooves.
+        g.setColour (ui::text.withAlpha (0.055f));
+        for (float y = bar.getY() + 5.0f; y < bar.getBottom(); y += 6.0f)
+            g.drawLine (bar.getX() + 1.0f, y, bar.getRight() - 1.0f, y, 1.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.22f));
+        for (float y = bar.getY() + 6.0f; y < bar.getBottom(); y += 6.0f)
+            g.drawLine (bar.getX() + 1.0f, y, bar.getRight() - 1.0f, y, 1.0f);
+
+        const auto peakT = juce::jlimit (0.0f, 1.0f, (peakHoldDb[(size_t) channel] + 60.0f) / 60.0f);
+        const auto peakY = bar.getBottom() - peakT * bar.getHeight();
+
+        if (peakT > 0.01f)
+        {
+            g.setColour (ui::orange.withAlpha (0.25f));
+            g.fillRect (bar.getX() - 1.0f, peakY - 1.5f, bar.getWidth() + 2.0f, 4.0f);
+            g.setColour (ui::orange);
+            g.fillRect (bar.getX(), peakY - 1.0f, bar.getWidth(), 2.0f);
+        }
+
+        g.setFont (SonolumiLookAndFeel::monoFont (7.5f));
+        g.setColour (ui::muted.withAlpha (0.75f));
+        g.drawText (channel == 0 ? "L" : "R",
+                    juce::Rectangle<float> (bar.getX(), labels.getY(), bar.getWidth(), labels.getHeight()),
+                    juce::Justification::centred, false);
+    };
+
+    drawBar (0, leftBar);
+    drawBar (1, rightBar);
+
+    g.setFont (SonolumiLookAndFeel::monoFont (7.0f));
+    g.setColour (ui::muted.withAlpha (0.6f));
+
+    for (int d : { 0, -6, -12, -18, -24, -30, -36, -42, -48, -54, -60 })
+    {
+        const auto y = meter.getBottom() - (float) (d + 60) / 60.0f * meter.getHeight();
+        g.drawText (juce::String (d),
+                    juce::Rectangle<float> (scaleArea.getX(), y - 5.0f, scaleArea.getWidth(), 10.0f),
+                    juce::Justification::centredRight, false);
+    }
+
+    g.setFont (SonolumiLookAndFeel::monoFont (9.0f));
+
+    if (input)
+    {
+        const auto rmsDb = juce::Decibels::gainToDecibels (processor.getEngine().getInputRms(), -72.0f);
+        g.setColour (ui::cyan.withAlpha (0.85f));
+        g.drawText ("RMS " + juce::String (juce::jmax (-72.0f, rmsDb), 1) + " dB",
+                    footer.removeFromTop (14.0f), juce::Justification::centred, false);
+    }
+    else
+    {
+        g.setColour (ui::orange.withAlpha (0.9f));
+        g.drawText ("GR " + juce::String (processor.getEngine().getGainReduction(), 1) + " dB",
+                    footer.removeFromTop (14.0f), juce::Justification::centred, false);
+    }
+}
+
+StatsPanel::StatsPanel (SonolumiClipperAudioProcessor& p, bool isInput)
+    : processor (p), input (isInput)
+{
+    setInterceptsMouseClicks (false, false);
+    grHistory.fill (0.0f);
+    startTimerHz (20);
+}
+
+void StatsPanel::timerCallback()
+{
+    const auto& engine = processor.getEngine();
+    const auto peaks = input ? engine.getInputPeaks() : engine.getOutputPeaks();
+
+    peakDb = juce::Decibels::gainToDecibels (juce::jmax (peaks[0], peaks[1]), -72.0f);
+    rmsDb = juce::Decibels::gainToDecibels (input ? engine.getInputRms() : engine.getOutputRms(), -72.0f);
+    truePeakDb = juce::Decibels::gainToDecibels (engine.getTruePeak(), -72.0f);
+    lufsI = juce::jmax (-70.0f, engine.getIntegratedLufs());
+    lufsS = juce::jmax (-70.0f, engine.getShortTermLufs());
+    crest = juce::jlimit (0.0f, 40.0f, peakDb - rmsDb);
+
+    const auto rawGr = engine.getGainReduction();
+    gr = rawGr > gr ? rawGr : juce::jmax (0.0f, gr - 0.35f);
+
+    grHistory[(size_t) historyWrite] = gr;
+    historyWrite = (historyWrite + 1) % historySize;
+
+    repaint();
+}
+
+void StatsPanel::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+
+    juce::ColourGradient panelGradient (ui::panelLight, r.getX(), r.getY(),
+                                        ui::panelDark, r.getRight(), r.getBottom(), false);
+    g.setGradientFill (panelGradient);
+    g.fillRoundedRectangle (r, 6.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.8f));
+    g.drawRoundedRectangle (r, 6.0f, 1.5f);
+    g.setColour (juce::Colours::white.withAlpha (0.05f));
+    g.drawRoundedRectangle (r.reduced (1.5f), 5.0f, 0.8f);
+
+    auto inner = r.reduced (7.0f, 6.0f);
+    auto header = inner.removeFromTop (13.0f);
+
+    g.setFont (SonolumiLookAndFeel::monoFont (8.5f));
+    g.setColour (ui::muted);
+    g.drawText (input ? "INPUT METERING" : "OUTPUT METERING", header,
+                juce::Justification::centredLeft, false);
+
+    if (! input)
+    {
+        g.setColour (ui::orange.withAlpha (0.9f));
+        g.drawText ("GR " + juce::String (gr, 1), header, juce::Justification::centredRight, false);
+
+        auto graph = inner.removeFromTop (44.0f).reduced (0.0f, 3.0f);
+        g.setColour (ui::background.withAlpha (0.85f));
+        g.fillRoundedRectangle (graph, 3.0f);
+        g.setColour (ui::text.withAlpha (0.06f));
+        for (int i = 1; i < 4; ++i)
+        {
+            const auto y = graph.getY() + graph.getHeight() * (float) i / 4.0f;
+            g.drawLine (graph.getX(), y, graph.getRight(), y, 0.8f);
+        }
+
+        juce::Path history;
+        for (int i = 0; i < historySize; ++i)
+        {
+            const auto value = grHistory[(size_t) ((historyWrite + i) % historySize)];
+            const auto x = graph.getX() + (float) i / (float) (historySize - 1) * graph.getWidth();
+            const auto y = graph.getBottom() - juce::jlimit (0.0f, 12.0f, value) / 12.0f * graph.getHeight();
+            if (i == 0)
+                history.startNewSubPath (x, y);
+            else
+                history.lineTo (x, y);
+        }
+
+        auto area = history;
+        area.lineTo (graph.getRight(), graph.getBottom());
+        area.lineTo (graph.getX(), graph.getBottom());
+        area.closeSubPath();
+
+        juce::ColourGradient fill (ui::orange.withAlpha (0.34f), graph.getX(), graph.getY(),
+                                   ui::orange.withAlpha (0.04f), graph.getX(), graph.getBottom(), false);
+        g.setGradientFill (fill);
+        g.fillPath (area);
+
+        g.setColour (ui::orange.withAlpha (0.9f));
+        g.strokePath (history, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved,
+                                                    juce::PathStrokeType::rounded));
+        g.setColour (ui::text.withAlpha (0.05f));
+        g.drawRoundedRectangle (graph, 3.0f, 0.8f);
+
+        inner.removeFromTop (3.0f);
+    }
+
+    struct Row { const char* label; juce::String value; juce::Colour colour; };
+    std::array<Row, 3> rows;
+
+    if (input)
+    {
+        rows = { { { "PEAK", juce::String (peakDb, 1) + " dB", ui::text },
+                   { "RMS", juce::String (rmsDb, 1) + " dB", ui::cyan },
+                   { "CREST", juce::String (crest, 1) + " dB", ui::orange } } };
+    }
+    else
+    {
+        rows = { { { "TRUE PEAK", juce::String (truePeakDb, 1) + " dB",
+                     truePeakDb > -0.2f ? ui::red : ui::cyan },
+                   { "LUFS-I", juce::String (lufsI, 1), ui::text },
+                   { "LUFS-S", juce::String (lufsS, 1), ui::green } } };
+    }
+
+    const auto rowHeight = juce::jmax (12.0f, inner.getHeight() / 3.0f);
+
+    for (auto& row : rows)
+    {
+        auto line = inner.removeFromTop (rowHeight);
+        g.setFont (SonolumiLookAndFeel::monoFont (8.0f));
+        g.setColour (ui::muted.withAlpha (0.9f));
+        g.drawText (row.label, line.removeFromLeft (line.getWidth() * 0.52f),
+                    juce::Justification::centredLeft, false);
+        g.setFont (SonolumiLookAndFeel::monoFont (9.5f));
+        g.setColour (row.colour.withAlpha (0.95f));
+        g.drawText (row.value, line, juce::Justification::centredRight, false);
+
+        g.setColour (ui::text.withAlpha (0.05f));
+        g.drawLine (line.getX(), line.getBottom(), line.getRight(), line.getBottom(), 0.8f);
+    }
+}
+
+BandStrip::BandStrip (SonolumiClipperAudioProcessor& p, int bandIndex)
+    : processor (p), band (bandIndex)
+{
+    modeBox.addItemList (getClipModeNames(), 1);
+    modeBox.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (modeBox);
+
+    gainSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    gainSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    gainSlider.setRange (-12.0, 12.0, 0.01);
+    gainSlider.setDoubleClickReturnValue (true, 0.0);
+    addAndMakeVisible (gainSlider);
+
+    muteButton.setClickingTogglesState (true);
+    soloButton.setClickingTogglesState (false);
+    muteButton.setTooltip ("Mute this band");
+    soloButton.setTooltip ("Solo this band");
+    muteButton.setColour (juce::TextButton::buttonOnColourId, ui::cyan);
+    soloButton.setColour (juce::TextButton::buttonOnColourId, ui::orange);
+    addAndMakeVisible (muteButton);
+    addAndMakeVisible (soloButton);
+
+    const auto number = juce::String (band + 1);
+    modeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        processor.apvts, juce::String ("bandMode") + number, modeBox);
+    gainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        processor.apvts, juce::String ("bandGain") + number, gainSlider);
+    muteAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
+        processor.apvts, juce::String ("bandMute") + number, muteButton);
+
+    soloButton.onClick = [this]
+    {
+        if (auto* parameter = processor.apvts.getParameter (params::bandSolo))
+        {
+            auto* raw = processor.apvts.getRawParameterValue (params::bandSolo);
+            const auto current = raw != nullptr ? (int) raw->load() : 0;
+            const auto next = current == band + 1 ? 0 : band + 1;
+            parameter->setValueNotifyingHost (parameter->convertTo0to1 ((float) next));
+        }
+    };
+
+    startTimerHz (12);
+}
+
+void BandStrip::setBandActive (bool shouldBeActive)
+{
+    active = shouldBeActive;
+    repaint();
+}
+
+void BandStrip::timerCallback()
+{
+    if (auto* raw = processor.apvts.getRawParameterValue (params::bandSolo))
+        soloButton.setToggleState ((int) raw->load() == band + 1, juce::dontSendNotification);
+
+    soloButton.setColour (juce::TextButton::buttonOnColourId, ui::orange);
+    repaint();
+}
+
+void BandStrip::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    g.setColour (ui::panelDark.withAlpha (0.72f));
+    g.fillRoundedRectangle (r, 5.0f);
+    g.setColour (active ? ui::cyanDim.withAlpha (0.4f) : ui::muted.withAlpha (0.2f));
+    g.drawRoundedRectangle (r, 5.0f, 1.0f);
+
+    auto title = r.reduced (7.0f).removeFromTop (14.0f);
+    g.setFont (SonolumiLookAndFeel::monoFont (9.0f));
+    g.setColour (ui::cyan.withAlpha (0.9f));
+    g.drawText ("BAND " + juce::String (band + 1), title.removeFromLeft (48.0f),
+                juce::Justification::centredLeft, false);
+
+    const auto x1 = rawValue (processor, params::crossover1);
+    const auto x2 = rawValue (processor, params::crossover2);
+    const auto x3 = rawValue (processor, params::crossover3);
+    const auto low = band == 0 ? 20.0f : (band == 1 ? x1 : (band == 2 ? x2 : x3));
+    const auto high = band == 0 ? x1 : (band == 1 ? x2 : (band == 2 ? x3 : 20000.0f));
+    g.setColour (ui::muted);
+    g.setFont (SonolumiLookAndFeel::monoFont (8.0f));
+    g.drawText (frequencyLabel (low) + " GÇô " + frequencyLabel (high), title,
+                juce::Justification::centredRight, false);
+
+    const auto gainId = juce::String ("bandGain") + juce::String (band + 1);
+    const auto gain = rawValue (processor, gainId.toRawUTF8());
+    g.setColour (ui::orange.withAlpha (0.85f));
+    g.drawText (juce::String (gain, 1) + " dB",
+                r.reduced (7.0f).removeFromBottom (12.0f), juce::Justification::centredRight, false);
+}
+
+void BandStrip::resized()
+{
+    auto r = getLocalBounds().reduced (7);
+    r.removeFromTop (16);
+    modeBox.setBounds (r.removeFromTop (22));
+    r.removeFromTop (2);
+    gainSlider.setBounds (r.removeFromTop (18));
+    r.removeFromTop (2);
+
+    auto buttons = r.removeFromTop (20);
+    muteButton.setBounds (buttons.removeFromLeft (28));
+    buttons.removeFromLeft (3);
+    soloButton.setBounds (buttons.removeFromLeft (28));
+}
+
+
+// ---- Sonolumi additions (restored after source recovery) ----
+LitButton::LitButton (const juce::String& text) : juce::TextButton (text) { startTimerHz (30); }
+void LitButton::timerCallback() { const float target=(isDown()||getToggleState())?1.0f:0.0f; const float next=glow+(target-glow)*0.3f; glow=(next-target>-0.01f&&next-target<0.01f)?target:next; getProperties().set("glow",glow); repaint(); }
+
+InfoOverlay::InfoOverlay() { setInterceptsMouseClicks (true, true); }
+void InfoOverlay::show() { if (getParentComponent()) setBounds (getParentComponent()->getLocalBounds()); setVisible (true); toFront (true); grabKeyboardFocus(); }
+
+void MainDisplay::mouseDoubleClick (const juce::MouseEvent& event)
+{
+    const int idx = crossoverAt (event.position);
+    if (idx < 0) return;
+    static const juce::String names[3] = { "Low X-Over", "Mid X-Over", "High X-Over" };
+    static const float mins[3] = { 40.0f, 200.0f, 2000.0f };
+    static const float maxs[3] = { 500.0f, 2500.0f, 12000.0f };
+    const float current = rawValue (processor, idx==0?params::crossover1: idx==1?params::crossover2: params::crossover3);
+    sonolumi::askExactValue (this, names[idx] + " (Hz)", current, mins[idx], maxs[idx], [this, idx] (double v) { setCrossover (idx, (float) v); });
+}
+void InfoOverlay::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colours::black.withAlpha (0.6f));
+    auto card = juce::Rectangle<float> (560.0f, 460.0f).withCentre (juce::Point<float> (getWidth()*0.5f, getHeight()*0.5f));
+    g.setColour (ui::panelDark); g.fillRoundedRectangle (card, 12.0f);
+    g.setColour (ui::orange); g.drawRoundedRectangle (card, 12.0f, 1.4f);
+    g.setColour (ui::orange); g.setFont (SonolumiLookAndFeel::uiFont (20.0f, true)); g.drawText ("SONOLUMI CLIPPER", card.removeFromTop (40.0f), juce::Justification::centred, false);
+    g.setColour (ui::text); g.setFont (SonolumiLookAndFeel::uiFont (12.0f, false));
+    g.drawFittedText ("Sonolumi Audio - SOUND 2 LIGHT.\n4-band clipping master, 10 curves, oversampled, mid/side, parallel, A/B.\nANALYZER: spectrum + waveform, clipping threshold + red.\nClick DONE or Esc.", card.reduced (18.0f).toNearestInt(), juce::Justification::topLeft, 14);
+    g.setColour (ui::orange); g.fillRoundedRectangle (juce::Rectangle<float>(90.0f,26.0f).withCentre(juce::Point<float>(card.getCentreX(), card.getBottom()-24.0f)), 6.0f);
+    g.setColour (juce::Colours::black); g.setFont (SonolumiLookAndFeel::uiFont (12.0f, true)); g.drawText ("DONE", juce::Rectangle<float>(90.0f,26.0f).withCentre(juce::Point<float>(card.getCentreX(), card.getBottom()-24.0f)), juce::Justification::centred, false);
+}
+void InfoOverlay::mouseDown (const juce::MouseEvent&) { setVisible (false); }
+bool InfoOverlay::keyPressed (const juce::KeyPress& k) { if (k==juce::KeyPress::escapeKey){setVisible(false);return true;} return false; }
+} // namespace sonolumi

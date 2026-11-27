@@ -1,0 +1,501 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include "Presets.h"
+#include "ParameterIDs.h"
+
+#include <juce_audio_utils/juce_audio_utils.h>
+
+namespace sonolumi
+{
+
+namespace
+{
+juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
+{
+    using namespace params;
+
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+
+    const auto dbRange = juce::NormalisableRange<float> (-24.0f, 24.0f, 0.01f);
+    const auto ceilingRange = juce::NormalisableRange<float> (-12.0f, 0.0f, 0.01f);
+    const auto percentRange = juce::NormalisableRange<float> (0.0f, 100.0f, 0.01f);
+    const auto stereoRange = juce::NormalisableRange<float> (0.0f, 200.0f, 0.01f);
+
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { input, 1 }, "Input", dbRange, 0.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { ceiling, 1 }, "Ceiling", ceilingRange, -1.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { output, 1 }, "Output", dbRange, 0.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { mix, 1 }, "Mix", percentRange, 100.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { shape, 1 }, "Shape", percentRange, 100.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { stereo, 1 }, "Stereo", stereoRange, 100.0f));
+
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { mode, 1 }, "Mode", getClipModeNames(), 1));
+
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { oversampling, 1 }, "Oversampling",
+        juce::StringArray { "1x", "2x", "4x", "8x", "16x", "32x" }, 2));
+
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { phase, 1 }, "Filter",
+        juce::StringArray { "MIN PHASE", "LINEAR PHASE" }, 0));
+
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { multiband, 1 }, "4-Band", false));
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { midSide, 1 }, "Mid/Side", false));
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { delta, 1 }, "Delta", false));
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { link, 1 }, "Link", false));
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { power, 1 }, "Power", true));
+
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { crossover1, 1 }, "Low X-Over",
+        juce::NormalisableRange<float> (40.0f, 500.0f, 1.0f, 0.5f), 120.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { crossover2, 1 }, "Mid X-Over",
+        juce::NormalisableRange<float> (200.0f, 2500.0f, 1.0f, 0.5f), 800.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { crossover3, 1 }, "High X-Over",
+        juce::NormalisableRange<float> (2000.0f, 12000.0f, 1.0f, 0.5f), 5000.0f));
+
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { bandSolo, 1 }, "Band Solo",
+        juce::StringArray { "OFF", "BAND 1", "BAND 2", "BAND 3", "BAND 4" }, 0));
+
+    const auto modeNames = getClipModeNames();
+
+    for (int band = 0; band < 4; ++band)
+    {
+        const auto number = juce::String (band + 1);
+        const auto modeId = juce::String ("bandMode") + number;
+        const auto gainId = juce::String ("bandGain") + number;
+        const auto muteId = juce::String ("bandMute") + number;
+
+        layout.add (std::make_unique<juce::AudioParameterChoice> (
+            juce::ParameterID { modeId, 1 }, "Band " + number + " Mode",
+            modeNames, band == 1 ? 1 : (band == 2 ? 2 : 0)));
+
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { gainId, 1 }, "Band " + number + " Gain",
+            juce::NormalisableRange<float> (-12.0f, 12.0f, 0.01f), 0.0f));
+
+        layout.add (std::make_unique<juce::AudioParameterBool> (
+            juce::ParameterID { muteId, 1 }, "Band " + number + " Mute", false));
+    }
+
+    return layout;
+}
+} // namespace
+
+SonolumiClipperAudioProcessor::SonolumiClipperAudioProcessor()
+    : AudioProcessor (BusesProperties()
+                          .withInput ("Input", juce::AudioChannelSet::stereo(), true)
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "PARAMETERS", createParameterLayout())
+{
+    apvts.addParameterListener (params::input, this);
+    apvts.addParameterListener (params::output, this);
+    apvts.addParameterListener (params::link, this);
+    resetABSnapshots();
+}
+
+SonolumiClipperAudioProcessor::~SonolumiClipperAudioProcessor()
+{
+    apvts.removeParameterListener (params::input, this);
+    apvts.removeParameterListener (params::output, this);
+    apvts.removeParameterListener (params::link, this);
+    cancelPendingUpdate();
+}
+
+void SonolumiClipperAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    const auto channels = juce::jmax (1, getTotalNumOutputChannels());
+    engine.prepare (sampleRate, samplesPerBlock, channels);
+
+    lastOversampling = (int) apvts.getRawParameterValue (params::oversampling)->load();
+    lastPhase = (int) apvts.getRawParameterValue (params::phase)->load();
+
+    const auto latency = getLatencyForCurrentSettings();
+    latencySamples.store (latency);
+    setLatencySamples (latency);
+
+    scopeBuffer.fill (0.0f);
+    scopeWrite.store (0);
+    inputScopeBuffer.fill (0.0f);
+    inputScopeWrite.store (0);
+}
+
+void SonolumiClipperAudioProcessor::releaseResources()
+{
+    engine.reset();
+}
+
+bool SonolumiClipperAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    const auto in = layouts.getMainInputChannelSet();
+    const auto out = layouts.getMainOutputChannelSet();
+
+    if (in != out)
+        return false;
+
+    return in == juce::AudioChannelSet::mono()
+        || in == juce::AudioChannelSet::stereo();
+}
+
+void SonolumiClipperAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
+                                                  juce::MidiBuffer& midiMessages)
+{
+    juce::ignoreUnused (midiMessages);
+    juce::ScopedNoDenormals noDenormals;
+
+    const auto totalIn = getTotalNumInputChannels();
+    const auto totalOut = getTotalNumOutputChannels();
+
+    for (int channel = totalIn; channel < totalOut; ++channel)
+        buffer.clear (channel, 0, buffer.getNumSamples());
+
+    if (totalOut <= 0 || buffer.getNumSamples() <= 0)
+        return;
+
+    auto p = readParameters();
+
+    // Capture the input for the analyzer before any processing.
+    {
+        const auto n = buffer.getNumSamples();
+        const auto channels = buffer.getNumChannels();
+        auto index = inputScopeWrite.load (std::memory_order_relaxed);
+
+        for (int i = 0; i < n; ++i)
+        {
+            float mono = 0.0f;
+            for (int c = 0; c < channels; ++c)
+                mono += buffer.getSample (c, i);
+            mono /= (float) juce::jmax (1, channels);
+
+            inputScopeBuffer[(size_t) index] = mono;
+            index = (index + 1) % scopeSize;
+        }
+
+        inputScopeWrite.store (index, std::memory_order_relaxed);
+    }
+
+    if (getParameterValue (params::power) < 0.5f)
+    {
+        p.inputDb = 0.0f;
+        p.outputDb = 0.0f;
+        p.mix = 0.0f;
+        p.delta = 0;
+    }
+
+    engine.process (buffer, p);
+
+    if (p.oversampling != lastOversampling || p.phase != lastPhase)
+    {
+        lastOversampling = p.oversampling;
+        lastPhase = p.phase;
+        triggerAsyncUpdate();
+    }
+
+    const auto n = buffer.getNumSamples();
+    const auto channels = buffer.getNumChannels();
+
+    for (int i = 0; i < n; ++i)
+    {
+        float mono = 0.0f;
+        for (int c = 0; c < channels; ++c)
+            mono += buffer.getSample (c, i);
+        mono /= (float) juce::jmax (1, channels);
+
+        const auto index = scopeWrite.load (std::memory_order_relaxed);
+        scopeBuffer[(size_t) index] = mono;
+        scopeWrite.store ((index + 1) % scopeSize, std::memory_order_relaxed);
+    }
+}
+
+juce::AudioProcessorEditor* SonolumiClipperAudioProcessor::createEditor()
+{
+    return new SonolumiClipperAudioProcessorEditor (*this);
+}
+
+int SonolumiClipperAudioProcessor::getNumPrograms()
+{
+    return (int) getFactoryPresets().size();
+}
+
+int SonolumiClipperAudioProcessor::getCurrentProgram()
+{
+    return currentProgram;
+}
+
+void SonolumiClipperAudioProcessor::setCurrentProgram (int index)
+{
+    applyPreset (index);
+}
+
+const juce::String SonolumiClipperAudioProcessor::getProgramName (int index)
+{
+    const auto& presets = getFactoryPresets();
+    return juce::isPositiveAndBelow (index, (int) presets.size())
+        ? juce::String (presets[(size_t) index].name)
+        : juce::String();
+}
+
+void SonolumiClipperAudioProcessor::changeProgramName (int, const juce::String&)
+{
+}
+
+void SonolumiClipperAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    auto state = apvts.copyState();
+    state.setProperty ("abIsB", abIsB, nullptr);
+    state.setProperty ("program", currentProgram, nullptr);
+
+    if (auto xml = state.createXml())
+        copyXmlToBinary (*xml, destData);
+}
+
+void SonolumiClipperAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    auto xml = getXmlFromBinary (data, sizeInBytes);
+
+    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
+        return;
+
+    auto tree = juce::ValueTree::fromXml (*xml);
+    apvts.replaceState (tree);
+
+    const auto savedAB = (bool) tree.getProperty ("abIsB", false);
+    currentProgram = juce::jlimit (0, getNumPrograms() - 1, (int) tree.getProperty ("program", 0));
+    resetABSnapshots();
+    abIsB = savedAB;
+
+    lastOversampling = (int) apvts.getRawParameterValue (params::oversampling)->load();
+    lastPhase = (int) apvts.getRawParameterValue (params::phase)->load();
+    triggerAsyncUpdate();
+}
+
+ClipParameters SonolumiClipperAudioProcessor::readParameters() const
+{
+    auto get = [this] (const char* id)
+    {
+        if (auto* value = apvts.getRawParameterValue (id))
+            return value->load();
+        return 0.0f;
+    };
+
+    ClipParameters p;
+    p.inputDb = get (params::input);
+    p.ceilingDb = get (params::ceiling);
+    p.outputDb = get (params::output);
+    p.mix = get (params::mix);
+    p.shape = get (params::shape);
+    p.stereo = get (params::stereo);
+    p.mode = (int) get (params::mode);
+    p.oversampling = (int) get (params::oversampling);
+    p.phase = (int) get (params::phase);
+    p.multiband = (int) get (params::multiband);
+    p.midSide = (int) get (params::midSide);
+    p.delta = (int) get (params::delta);
+    p.link = (int) get (params::link);
+    p.crossover1 = get (params::crossover1);
+    p.crossover2 = get (params::crossover2);
+    p.crossover3 = get (params::crossover3);
+    p.bandSolo = (int) get (params::bandSolo);
+
+    p.bandModes = {
+        (int) get (params::bandMode1),
+        (int) get (params::bandMode2),
+        (int) get (params::bandMode3),
+        (int) get (params::bandMode4)
+    };
+
+    p.bandGains = {
+        get (params::bandGain1),
+        get (params::bandGain2),
+        get (params::bandGain3),
+        get (params::bandGain4)
+    };
+
+    p.bandMute = {
+        (int) get (params::bandMute1),
+        (int) get (params::bandMute2),
+        (int) get (params::bandMute3),
+        (int) get (params::bandMute4)
+    };
+
+    return p;
+}
+
+int SonolumiClipperAudioProcessor::getLatencyForCurrentSettings() const
+{
+    if (auto* os = apvts.getRawParameterValue (params::oversampling))
+    {
+        const auto index = (int) os->load();
+        const auto phase = (int) apvts.getRawParameterValue (params::phase)->load();
+        return engine.latencyFor (index, phase);
+    }
+
+    return 0;
+}
+
+void SonolumiClipperAudioProcessor::handleAsyncUpdate()
+{
+    const auto latency = getLatencyForCurrentSettings();
+    latencySamples.store (latency);
+    setLatencySamples (latency);
+
+    applyLinkCompensation();
+}
+
+float SonolumiClipperAudioProcessor::getParameterValue (const char* id) const
+{
+    if (auto* value = apvts.getRawParameterValue (id))
+        return value->load();
+    return 0.0f;
+}
+
+void SonolumiClipperAudioProcessor::setParameterValue (const char* id, float value)
+{
+    if (auto* parameter = apvts.getParameter (id))
+    {
+        const auto range = apvts.getParameterRange (id);
+        const auto clamped = juce::jlimit (range.start, range.end, value);
+        parameter->setValueNotifyingHost (parameter->convertTo0to1 (clamped));
+    }
+}
+
+void SonolumiClipperAudioProcessor::parameterChanged (const juce::String& parameterID, float newValue)
+{
+    if (updatingLink)
+        return;
+
+    if (parameterID == params::link)
+    {
+        linkEngaged = newValue > 0.5f;
+        linkTrimDb = linkEngaged
+            ? getParameterValue (params::input) + getParameterValue (params::output)
+            : 0.0f;
+        triggerAsyncUpdate();
+        return;
+    }
+
+    if (! linkEngaged)
+        return;
+
+    if (parameterID == params::input)
+    {
+        triggerAsyncUpdate();
+    }
+    else if (parameterID == params::output && ! updatingLink)
+    {
+        linkTrimDb = getParameterValue (params::input) + newValue;
+    }
+}
+
+void SonolumiClipperAudioProcessor::applyLinkCompensation()
+{
+    if (! linkEngaged || updatingLink)
+        return;
+
+    const auto inputDb = getParameterValue (params::input);
+    const auto targetOutput = juce::jlimit (-24.0f, 24.0f, linkTrimDb - inputDb);
+    const auto currentOutput = getParameterValue (params::output);
+
+    if (std::abs (targetOutput - currentOutput) < 0.01f)
+        return;
+
+    updatingLink = true;
+    setParameterValue (params::output, targetOutput);
+    updatingLink = false;
+}
+
+void SonolumiClipperAudioProcessor::toggleAB()
+{
+    auto current = apvts.copyState();
+
+    if (abIsB)
+        stateB = current;
+    else
+        stateA = current;
+
+    abIsB = ! abIsB;
+    apvts.replaceState (abIsB ? stateB : stateA);
+}
+
+void SonolumiClipperAudioProcessor::getScopeSamples (float* destination, int numSamples,
+                                                     ScopeSource source) const noexcept
+{
+    if (destination == nullptr || numSamples <= 0)
+        return;
+
+    const auto count = juce::jmin (numSamples, scopeSize);
+    const auto isInput = source == ScopeSource::input;
+    const auto& buffer = isInput ? inputScopeBuffer : scopeBuffer;
+    const auto write = (isInput ? inputScopeWrite.load (std::memory_order_relaxed)
+                                : scopeWrite.load (std::memory_order_relaxed));
+    const auto align = isInput ? latencySamples.load() : 0;
+
+    for (int i = 0; i < count; ++i)
+    {
+        const auto index = (write - count - align + i + scopeSize * 4) % scopeSize;
+        destination[i] = buffer[(size_t) index];
+    }
+}
+
+juce::StringArray SonolumiClipperAudioProcessor::getPresetNames() const
+{
+    juce::StringArray names;
+    for (const auto& preset : getFactoryPresets())
+        names.add (preset.name);
+    return names;
+}
+
+void SonolumiClipperAudioProcessor::selectPreset (int index)
+{
+    applyPreset (index);
+}
+
+void SonolumiClipperAudioProcessor::applyPreset (int index)
+{
+    const auto& presets = getFactoryPresets();
+
+    if (! juce::isPositiveAndBelow (index, (int) presets.size()))
+        return;
+
+    currentProgram = index;
+
+    for (auto* parameter : getParameters())
+        parameter->setValueNotifyingHost (parameter->getDefaultValue());
+
+    for (const auto& value : presets[(size_t) index].values)
+    {
+        if (auto* parameter = apvts.getParameter (value.id))
+            parameter->setValueNotifyingHost (parameter->convertTo0to1 (value.value));
+    }
+
+    resetABSnapshots();
+}
+
+void SonolumiClipperAudioProcessor::resetABSnapshots()
+{
+    stateA = apvts.copyState();
+    stateB = stateA.createCopy();
+    abIsB = false;
+}
+
+} // namespace sonolumi
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new sonolumi::SonolumiClipperAudioProcessor();
+}
+
+
