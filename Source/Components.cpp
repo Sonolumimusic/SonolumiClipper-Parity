@@ -231,19 +231,14 @@ void SwedenBadge::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat();
     drawScrewedPlate (g, r.reduced (1.0f), 6.0f, 3.0f);
     r = r.reduced (8.0f);
-    const float flagW = juce::jmin (48.0f, r.getWidth() * 0.42f);
-    const float flagH = juce::jmin (30.0f, r.getHeight() * 0.55f);
-    const auto flag = juce::Rectangle<float> (flagW, flagH).withCentre (juce::Point<float> (r.getCentreX(), r.getY() + flagH * 0.5f + 3.0f));
+    const float flagW = juce::jmin (54.0f, r.getWidth() * 0.60f);
+    const float flagH = juce::jmin (34.0f, r.getHeight() * 0.70f);
+    const auto flag = juce::Rectangle<float> (flagW, flagH).withCentre (r.getCentre());
     g.setColour (juce::Colour (0xff006aa7)); g.fillRect (flag);
     g.setColour (juce::Colour (0xfffecc00));
-    g.fillRect (flag.getX() + flag.getWidth() * 0.32f, flag.getY(), 5.0f, flag.getHeight());
-    g.fillRect (flag.getX(), flag.getY() + flag.getHeight() * 0.43f, flag.getWidth(), 5.0f);
+    g.fillRect (flag.getX() + flag.getWidth() * 0.32f, flag.getY(), 6.0f, flag.getHeight());
+    g.fillRect (flag.getX(), flag.getY() + flag.getHeight() * 0.43f, flag.getWidth(), 6.0f);
     g.setColour (ui::text.withAlpha (0.18f)); g.drawRect (flag, 1.0f);
-    auto below = r.withTop (flag.getBottom() + 2.0f);
-    g.setFont (SonolumiLookAndFeel::uiFont (9.5f, false)); g.setColour (ui::muted);
-    g.drawText ("MADE IN", below.removeFromTop (below.getHeight() * 0.5f), juce::Justification::centred, false);
-    g.setFont (SonolumiLookAndFeel::uiFont (11.0f, true)); g.setColour (ui::text);
-    g.drawText ("SWEDEN", below, juce::Justification::centred, false);
 }
 void Tagline::paint (juce::Graphics& g)
 {
@@ -1155,15 +1150,15 @@ void BandStrip::paint (juce::Graphics& g)
 void BandStrip::resized()
 {
     auto r = getLocalBounds().reduced (7);
-    r.removeFromTop (16);
+    r.removeFromTop (12);
     modeBox.setBounds (r.removeFromTop (22));
-    r.removeFromTop (2);
-    gainSlider.setBounds (r.removeFromTop (18));
-    r.removeFromTop (2);
+    r.removeFromTop (10);
+    gainSlider.setBounds (r.removeFromTop (24));
+    r.removeFromTop (8);
 
-    auto buttons = r.removeFromTop (20);
+    auto buttons = r.removeFromTop (22);
     muteButton.setBounds (buttons.removeFromLeft (28));
-    buttons.removeFromLeft (3);
+    buttons.removeFromLeft (5);
     soloButton.setBounds (buttons.removeFromLeft (28));
 }
 

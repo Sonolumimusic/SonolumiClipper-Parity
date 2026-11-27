@@ -276,7 +276,7 @@ void SonolumiLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int
     const auto track = juce::Rectangle<float> (bounds.getX() + 8.0f, bounds.getCentreY() - 5.0f,
                                                bounds.getWidth() - 16.0f, 10.0f);
     const auto accent = slider.findColour (juce::Slider::trackColourId);
-    const float value01 = juce::jlimit (0.0f, 1.0f, (slider.findColour (juce::Slider::trackColourId).isTransparent() ? 0.0f : 0.0f) + (sliderPos - x - 8.0f) / juce::jmax (1.0f, (float) width - 16.0f));
+    const float value01 = juce::jlimit (0.0f, 1.0f, (sliderPos - track.getX()) / juce::jmax (1.0f, track.getWidth()));
     const auto energy = juce::jlimit (0.0f, 1.0f,
         (sliderPos - track.getX()) / juce::jmax (1.0f, track.getWidth()));
 
@@ -294,14 +294,18 @@ void SonolumiLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int
     auto fill = track.withWidth (juce::jmax (0.0f, sliderPos - track.getX())).reduced (1.6f, 1.6f);
     if (fill.getWidth() > 1.0f)
     {
-        g.setColour (accent.withAlpha (0.08f + 0.25f * value01));
+        const auto dark = accent.darker (0.88f).withAlpha (0.85f);
+        const auto lit  = accent.brighter (0.75f).withAlpha (1.0f);
+        const auto fillColour = dark.interpolatedWith (lit, value01);
+
+        g.setColour (accent.withAlpha (0.06f + 0.34f * value01));
         g.fillRoundedRectangle (fill.expanded (4.0f, 4.0f), 6.0f);
 
-        juce::ColourGradient gradient (accent.darker (0.7f), fill.getX(), 0.0f,
-                                       accent.brighter (0.55f * value01), fill.getRight(), 0.0f, false);
+        juce::ColourGradient gradient (fillColour.darker (0.35f), fill.getX(), 0.0f,
+                                       fillColour, fill.getRight(), 0.0f, false);
         g.setGradientFill (gradient);
         g.fillRoundedRectangle (fill, 3.5f);
-        g.setColour (accent.withAlpha (0.20f + 0.70f * value01));
+        g.setColour (fillColour.withAlpha (0.55f + 0.45f * value01));
         g.fillRoundedRectangle (fill.expanded (1.5f, 1.0f), 4.5f);
         g.setColour (juce::Colours::white.withAlpha (0.28f));
         g.fillRect (fill.getX(), fill.getCentreY() - 0.6f, fill.getWidth(), 1.2f);
@@ -322,7 +326,7 @@ void SonolumiLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int
     g.setGradientFill (cap);
     g.fillEllipse (thumb.x - thumbRadius, thumb.y - thumbRadius,
                    thumbRadius * 2.0f, thumbRadius * 2.0f);
-    g.setColour (accent.withAlpha (0.30f + 0.50f * value01));
+    g.setColour (accent.withAlpha (0.30f + 0.70f * value01));
     g.drawEllipse (thumb.x - thumbRadius, thumb.y - thumbRadius,
                    thumbRadius * 2.0f, thumbRadius * 2.0f, 1.2f);
     g.setColour (juce::Colours::white.withAlpha (0.20f));
