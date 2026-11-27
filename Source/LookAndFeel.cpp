@@ -309,6 +309,16 @@ void SonolumiLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int
     const auto thumb = juce::Point<float> (sliderPos, bounds.getCentreY());
     const auto thumbRadius = 9.5f;
 
+    // Glow around the thumb (inside the slider, never outside).
+    for (int i = 3; i >= 1; --i)
+    {
+        g.setColour (accent.withAlpha ((0.02f + 0.10f * energy) * (float) i));
+        g.fillEllipse (thumb.x - thumbRadius - (float) i * 1.5f,
+                       thumb.y - thumbRadius - (float) i * 1.5f,
+                       (thumbRadius + (float) i * 1.5f) * 2.0f,
+                       (thumbRadius + (float) i * 1.5f) * 2.0f);
+    }
+
 
     g.setColour (juce::Colours::black.withAlpha (0.55f));
     g.fillEllipse (thumb.x - thumbRadius, thumb.y - thumbRadius + 2.0f,

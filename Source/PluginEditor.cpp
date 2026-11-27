@@ -433,13 +433,11 @@ void SonolumiClipperAudioProcessorEditor::resized()
     prevButton.setBounds (top.removeFromLeft (S (28)).reduced (0, S (7)));
     nextButton.setBounds (top.removeFromLeft (S (28)).reduced (0, S (7)));
     top.removeFromLeft (S (10));
-    deltaButton.setBounds (top.removeFromLeft (S (68)).reduced (0, S (7)));
-    abButton.setBounds (top.removeFromLeft (S (50)).reduced (0, S (7)));
+    auto stackPair = [] (juce::Rectangle<int> slot, juce::Button& upper, juce::Button& lower) { auto h = slot.getHeight() / 2; upper.setBounds (slot.removeFromTop (h).reduced (0, 1)); lower.setBounds (slot.reduced (0, 1)); };
+    stackPair (top.removeFromLeft (S (70)).reduced (0, S (3)), deltaButton, abButton);
     top.removeFromLeft (S (8));
-    // M/S button moved to share MIN PHASE's lit area.
-    auto phaseLight = top.removeFromLeft (S (108)).reduced (0, S (3));
-    phaseButton.setBounds (phaseLight.removeFromTop (juce::roundToInt (phaseLight.getHeight() * 0.5f)).reduced (0, S (1)));
-    msButton.setBounds (phaseLight.reduced (0, S (1)));
+    // M/S above MIN PHASE, A/B above DELTA - identical size, preset-height row.
+    stackPair (top.removeFromLeft (S (70)).reduced (0, S (3)), msButton, phaseButton);
 
     // Info button at the far right of the top row.
     top.removeFromLeft (S (8));

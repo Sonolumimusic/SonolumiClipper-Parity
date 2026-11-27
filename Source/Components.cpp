@@ -8,6 +8,8 @@
 namespace sonolumi
 {
 
+void drawScrewedPlate (juce::Graphics&, juce::Rectangle<float>, float corner = 6.0f, float screwRadius = 3.2f);
+
 namespace
 {
 float rawValue (const SonolumiClipperAudioProcessor& processor, const char* id)
@@ -120,6 +122,9 @@ void SonolumiLogo::paint (juce::Graphics& g)
     const auto logo = SonolumiLookAndFeel::logoFont (juce::jlimit (20.0f, 34.0f, area.getHeight() * 0.58f));
     const auto clipperFont = SonolumiLookAndFeel::uiFont (juce::jlimit (9.0f, 14.0f, area.getHeight() * 0.22f), false);
 
+    drawScrewedPlate (g, area.reduced (2.0f), 8.0f, 3.0f);
+    area = area.reduced (10.0f);
+
     const auto hovered = isMouseOver();
     const auto pulse = 0.72f + 0.28f * std::sin (glowPhase);
     const auto lit = powerOn ? (0.55f + 0.45f * pulse) : 0.12f;
@@ -195,9 +200,37 @@ void SonolumiLogo::paint (juce::Graphics& g)
                 juce::Justification::centredLeft, false);
 }
 
+// 3D metal placquet screwed to the console.
+void drawScrewAt (juce::Graphics& g, juce::Point<float> centre, float radius)
+{
+    juce::Rectangle<float> r (radius * 2.0f, radius * 2.0f); r = r.withCentre (centre);
+    g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillEllipse (r.translated (0.0f, 1.2f));
+    juce::ColourGradient grad (ui::metalLight.brighter (0.15f), r.getX(), r.getY(), ui::panelDark, r.getRight(), r.getBottom(), false);
+    grad.addColour (0.45f, ui::metal); g.setGradientFill (grad); g.fillEllipse (r);
+    g.setColour (juce::Colours::black.withAlpha (0.8f)); g.drawEllipse (r, 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.18f)); g.drawEllipse (r.reduced (1.2f), 0.8f);
+    auto slot = r.reduced (r.getWidth()*0.22f, r.getHeight()*0.34f);
+    g.setColour (ui::background.withAlpha (0.9f)); g.fillRoundedRectangle (slot, 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.12f)); g.drawLine (slot.getX(), slot.getBottom(), slot.getRight(), slot.getY(), 0.8f);
+}
+void drawScrewedPlate (juce::Graphics& g, juce::Rectangle<float> r, float corner, float screwRadius)
+{
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.fillRoundedRectangle (r.translated (0.0f, 2.0f).expanded (0.5f), corner + 1.0f);
+    juce::ColourGradient plate (ui::metalLight, r.getX(), r.getY(), ui::panelDark, r.getX(), r.getBottom(), false);
+    plate.addColour (0.5f, ui::metal); g.setGradientFill (plate); g.fillRoundedRectangle (r, corner);
+    g.setColour (juce::Colours::black.withAlpha (0.75f)); g.drawRoundedRectangle (r, corner, 1.4f);
+    g.setColour (juce::Colours::white.withAlpha (0.14f)); g.drawLine (r.getX()+corner, r.getY()+0.8f, r.getRight()-corner, r.getY()+0.8f, 1.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.drawRoundedRectangle (r.reduced (1.4f), corner - 1.0f, 1.0f);
+    float in = screwRadius + 3.0f;
+    drawScrewAt (g, { r.getX()+in, r.getY()+in }, screwRadius); drawScrewAt (g, { r.getRight()-in, r.getY()+in }, screwRadius);
+    drawScrewAt (g, { r.getX()+in, r.getBottom()-in }, screwRadius); drawScrewAt (g, { r.getRight()-in, r.getBottom()-in }, screwRadius);
+}
 void SwedenBadge::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
+    drawScrewedPlate (g, r.reduced (1.0f), 5.0f, 2.6f);
+    r = r.reduced (5.0f);
     const auto flag = r.removeFromLeft (42.0f).withSizeKeepingCentre (38.0f, 25.0f);
     g.setColour (juce::Colour (0xff006aa7));
     g.fillRect (flag);
@@ -220,6 +253,8 @@ void SwedenBadge::paint (juce::Graphics& g)
 void Tagline::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
+    drawScrewedPlate (g, r.reduced (1.0f), 5.0f, 2.4f);
+    r = r.reduced (6.0f);
     g.setFont (SonolumiLookAndFeel::uiFont (10.0f, true));
     g.setColour (ui::text);
     g.drawText ("SONOLUMI AUDIO", r.removeFromTop (r.getHeight() * 0.52f),
@@ -700,67 +735,69 @@ void MainDisplay::drawTransfer (juce::Graphics& g, juce::Rectangle<float> area)
 void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
 {
     area = area.reduced (2.0f);
-    g.setColour (ui::background.withAlpha (0.86f));
-    g.fillRoundedRectangle (area, 4.0f);
-    g.setColour (ui::cyanDim.withAlpha (0.35f));
-    g.drawRoundedRectangle (area, 4.0f, 1.0f);
-
+    g.setColour (ui::background.withAlpha (0.86f)); g.fillRoundedRectangle (area, 4.0f);
+    g.setColour (ui::cyanDim.withAlpha (0.35f)); g.drawRoundedRectangle (area, 4.0f, 1.0f);
     auto inner = area.reduced (8.0f, 5.0f);
     auto title = inner.removeFromTop (12.0f);
-    g.setFont (SonolumiLookAndFeel::monoFont (8.5f));
-    g.setColour (ui::muted);
+    g.setFont (SonolumiLookAndFeel::monoFont (8.5f)); g.setColour (ui::muted);
     g.drawText ("WAVEFORM", title.removeFromLeft (70.0f), juce::Justification::centredLeft, false);
-    g.setColour (ui::purple.withAlpha (0.85f));
-    g.drawText ("OUTPUT", title, juce::Justification::centredRight, false);
-
+    g.setColour (ui::purple.withAlpha (0.85f)); g.drawText ("INPUT", title, juce::Justification::centredRight, false);
     const auto plot = inner.reduced (1.0f);
-    g.setColour (ui::text.withAlpha (0.08f));
-    g.drawLine (plot.getX(), plot.getCentreY(), plot.getRight(), plot.getCentreY(), 1.0f);
+    g.setColour (ui::text.withAlpha (0.08f)); g.drawLine (plot.getX(), plot.getCentreY(), plot.getRight(), plot.getCentreY(), 1.0f);
 
     std::array<float, 1024> samples {};
-    processor.getScopeSamples (samples.data(), (int) samples.size());
-
-    // Simple rising-edge trigger for a stable trace.
-    int start = 0;
+    processor.getScopeSamples (samples.data(), (int) samples.size(), SonolumiClipperAudioProcessor::ScopeSource::input);
+    int startIdx = 0;
     const auto searchEnd = (int) samples.size() - (int) plot.getWidth() * 2;
     for (int i = 1; i < searchEnd; ++i)
-    {
-        if (samples[(size_t) i - 1] <= 0.0f && samples[(size_t) i] > 0.0f)
-        {
-            start = i;
-            break;
-        }
-    }
+        if (samples[(size_t) i - 1] <= 0.0f && samples[(size_t) i] > 0.0f) { startIdx = i; break; }
 
     const auto span = juce::jmax (64, (int) plot.getWidth() * 2);
-    juce::Path wave;
-    bool started = false;
+    const float thresh = juce::Decibels::decibelsToGain (rawValue (processor, params::ceiling));
+    const float yRange = 1.25f, topY = plot.getY() + 2.0f, botY = plot.getBottom() - 2.0f;
+    auto yOf = [&] (float v) { return juce::jmap (juce::jlimit (-yRange, yRange, v), -yRange, yRange, botY, topY); };
 
+    juce::Path wave, red; bool started = false, redStarted = false; float peak = 0.0f;
     for (int i = 0; i < span; ++i)
     {
-        const auto index = juce::jlimit (0, (int) samples.size() - 1, start + i);
+        const auto index = juce::jlimit (0, (int) samples.size() - 1, startIdx + i);
         const auto x = plot.getX() + (float) i / (float) span * plot.getWidth();
-        const auto y = juce::jmap (juce::jlimit (-1.0f, 1.0f, samples[(size_t) index] * 1.1f),
-                                   -1.0f, 1.0f, plot.getBottom() - 2.0f, plot.getY() + 2.0f);
-        if (! started)
-        {
-            wave.startNewSubPath (x, y);
-            started = true;
-        }
-        else
-        {
-            wave.lineTo (x, y);
-        }
+        const float v = samples[(size_t) index] * 1.1f;
+        const auto y = yOf (v);
+        peak = juce::jmax (peak, std::abs (samples[(size_t) index]));
+        if (! started) { wave.startNewSubPath (x, y); started = true; } else wave.lineTo (x, y);
+        const bool clipped = (v > thresh) || (v < -thresh);
+        if (clipped) { if (! redStarted) { red.startNewSubPath (x, y); redStarted = true; } else red.lineTo (x, y); }
+        else redStarted = false;
     }
 
-    g.setColour (ui::purple.withAlpha (0.18f));
-    g.strokePath (wave, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved,
-                                              juce::PathStrokeType::rounded));
-    g.setColour (ui::cyan.withAlpha (0.9f));
-    g.strokePath (wave, juce::PathStrokeType (1.3f, juce::PathStrokeType::curved,
-                                              juce::PathStrokeType::rounded));
-}
+    // Threshold line + CLIP tag
+    const float yT = yOf (thresh), yB = yOf (-thresh);
+    g.setColour (ui::red.withAlpha (0.55f));
+    g.drawLine (plot.getX(), yT, plot.getRight(), yT, 1.0f);
+    g.drawLine (plot.getX(), yB, plot.getRight(), yB, 1.0f);
+    g.setFont (SonolumiLookAndFeel::monoFont (8.0f)); g.setColour (ui::red.withAlpha (0.85f));
+    g.drawText ("CLIP", juce::Rectangle<float> (plot.getRight() - 30.0f, yT - 11.0f, 28.0f, 10.0f), juce::Justification::centredRight, false);
 
+    const float lum = juce::jlimit (0.0f, 1.0f, peak);
+    if (started)
+    {
+        auto fill = wave; const float cy = plot.getCentreY();
+        fill.lineTo (plot.getRight(), cy); fill.lineTo (plot.getX(), cy); fill.closeSubPath();
+        juce::ColourGradient grad (ui::cyan.withAlpha (0.05f + 0.22f * lum), plot.getCentreX(), plot.getY(), ui::cyan.withAlpha (0.0f), plot.getCentreX(), cy, false);
+        g.setGradientFill (grad); g.fillPath (fill);
+    }
+    g.setColour (ui::purple.withAlpha (0.06f + 0.30f * lum));
+    g.strokePath (wave, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (ui::cyan.withAlpha (0.18f + 0.45f * lum));
+    g.strokePath (wave, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (ui::cyan.withAlpha (0.55f + 0.45f * lum));
+    g.strokePath (wave, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (juce::Colours::white.withAlpha (0.25f + 0.55f * lum));
+    g.strokePath (wave, juce::PathStrokeType (0.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (ui::red.withAlpha (0.95f));
+    g.strokePath (red, juce::PathStrokeType (2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
 LedMeter::LedMeter (SonolumiClipperAudioProcessor& p, bool isInput)
     : processor (p), input (isInput)
 {
@@ -1173,16 +1210,35 @@ void MainDisplay::mouseDoubleClick (const juce::MouseEvent& event)
 }
 void InfoOverlay::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colours::black.withAlpha (0.6f));
-    auto card = juce::Rectangle<float> (560.0f, 460.0f).withCentre (juce::Point<float> (getWidth()*0.5f, getHeight()*0.5f));
+    g.fillAll (juce::Colours::black.withAlpha (0.60f));
+    auto card = juce::Rectangle<float> (620.0f, 530.0f).withCentre (juce::Point<float> (getWidth()*0.5f, getHeight()*0.5f));
     g.setColour (ui::panelDark); g.fillRoundedRectangle (card, 12.0f);
-    g.setColour (ui::orange); g.drawRoundedRectangle (card, 12.0f, 1.4f);
-    g.setColour (ui::orange); g.setFont (SonolumiLookAndFeel::uiFont (20.0f, true)); g.drawText ("SONOLUMI CLIPPER", card.removeFromTop (40.0f), juce::Justification::centred, false);
-    g.setColour (ui::text); g.setFont (SonolumiLookAndFeel::uiFont (12.0f, false));
-    g.drawFittedText ("Sonolumi Audio - SOUND 2 LIGHT.\n4-band clipping master, 10 curves, oversampled, mid/side, parallel, A/B.\nANALYZER: spectrum + waveform, clipping threshold + red.\nClick DONE or Esc.", card.reduced (18.0f).toNearestInt(), juce::Justification::topLeft, 14);
-    g.setColour (ui::orange); g.fillRoundedRectangle (juce::Rectangle<float>(90.0f,26.0f).withCentre(juce::Point<float>(card.getCentreX(), card.getBottom()-24.0f)), 6.0f);
-    g.setColour (juce::Colours::black); g.setFont (SonolumiLookAndFeel::uiFont (12.0f, true)); g.drawText ("DONE", juce::Rectangle<float>(90.0f,26.0f).withCentre(juce::Point<float>(card.getCentreX(), card.getBottom()-24.0f)), juce::Justification::centred, false);
+    g.setColour (ui::orange.withAlpha (0.85f)); g.drawRoundedRectangle (card, 12.0f, 1.4f);
+    float y = card.getY() + 16.0f;
+    auto line = [&] (const char* text, float size, juce::Colour col, bool bold=false)
+    {
+        if (y > card.getBottom() - 50.0f) return;
+        g.setColour (col); g.setFont (SonolumiLookAndFeel::uiFont (size, bold));
+        g.drawFittedText (text, juce::Rectangle<int> ((int)card.getX()+18, (int)y, (int)card.getWidth()-36, (int)(size+10)), juce::Justification::centredLeft, 2);
+        y += size + 12.0f;
+    };
+    line ("SONOLUMI CLIPPER", 20.0f, ui::orange, true);
+    line ("by Sonolumi Audio  -  SOUND 2 LIGHT", 12.0f, ui::muted);
+    line ("WHAT IT IS", 13.0f, ui::orange, true);
+    line ("A mastering clipper: 4-band clipping, 10 hand-tuned curves, M/S, oversampling to 32x, delta and A/B.", 11.0f, ui::text);
+    line ("WHY UNIQUE", 13.0f, ui::orange, true);
+    line ("SOUND 2 LIGHT: controls and analyzer glow with signal level. The waveform marks the ceiling and paints clipped peaks red - you see what is being clipped instantly.", 11.0f, ui::text);
+    line ("SECTIONS", 13.0f, ui::orange, true);
+    line ("ANALYZER - spectrum + waveform; drag or double-click crossover lines to set exact Hz.", 11.0f, ui::text);
+    line ("INPUT / OUTPUT / CEILING - gain and clip ceiling. MIX / SHAPE / STEREO - blend and width.", 11.0f, ui::text);
+    line ("MODE - HARD, SMOOTH, CRISP, TUBE, TAPE, GERMANIUM, SILICON, BROKEN SPEAKER, GUITAR AMP, SOFT PRO.", 11.0f, ui::text);
+    line ("4-BAND - three crossovers, per-band mode / gain / mute / solo. M/S, DELTA, LINK, A/B, 4-BAND.", 11.0f, ui::text);
+    line ("Knobs/sliders: double-click to type an exact value.", 11.0f, ui::muted);
+    auto done = juce::Rectangle<float> (90.0f, 26.0f).withCentre (juce::Point<float> (card.getCentreX(), card.getBottom() - 22.0f));
+    g.setColour (ui::orange); g.fillRoundedRectangle (done, 6.0f);
+    g.setColour (juce::Colours::black); g.setFont (SonolumiLookAndFeel::uiFont (12.0f, true));
+    g.drawText ("DONE", done.toNearestInt(), juce::Justification::centred, false);
 }
 void InfoOverlay::mouseDown (const juce::MouseEvent&) { setVisible (false); }
-bool InfoOverlay::keyPressed (const juce::KeyPress& k) { if (k==juce::KeyPress::escapeKey){setVisible(false);return true;} return false; }
+bool InfoOverlay::keyPressed (const juce::KeyPress& k) { if (k == juce::KeyPress::escapeKey) { setVisible (false); return true; } return false; }
 } // namespace sonolumi
