@@ -340,6 +340,25 @@ void MainDisplay::setCrossover (int index, float frequency)
 
 void MainDisplay::mouseDown (const juce::MouseEvent& event)
 {
+    for (int b = 0; b < 4; ++b)
+    {
+        if (bandChipRects[(size_t) (2 * b)].contains (event.position))
+        {
+            if (auto* p = processor.apvts.getParameter (params::bandSolo))
+            {
+                const int cur = (int) rawValue (processor, params::bandSolo);
+                p->setValueNotifyingHost (p->convertTo0to1 (cur == b + 1 ? 0.0f : (float) (b + 1)));
+            }
+            repaint(); return;
+        }
+        if (bandChipRects[(size_t) (2 * b + 1)].contains (event.position))
+        {
+            const auto id = juce::String ("bandMute") + juce::String (b + 1);
+            if (auto* p = processor.apvts.getParameter (id))
+                p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f);
+            repaint(); return;
+        }
+    }
     draggingCrossover = crossoverAt (event.position);
     hoverCrossover = draggingCrossover;
     repaint();

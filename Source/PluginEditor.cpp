@@ -448,12 +448,12 @@ void SonolumiClipperAudioProcessorEditor::resized()
     centre.removeFromTop (S (6));
 
     auto bandArea = centre.removeFromTop (S (120));
-    auto bandHeader = bandArea.removeFromTop (S (22));
-    bandButton.setBounds (bandHeader.removeFromLeft (S (92)).reduced (0, S (2)));
+    auto bandHeader = bandArea.removeFromTop (S (18));
     crossoverHint.setBounds (bandHeader.withTrimmedLeft (S (8)).withTrimmedBottom (S (2)));
 
     const auto gap = S (6);
     const auto stripWidth = (bandArea.getWidth() - gap * 3) / 4;
+    const int band4Centre = bandArea.getX() + 3 * stripWidth + 3 * gap + stripWidth / 2;
     for (int i = 0; i < 4; ++i)
     {
         bandStrips[(size_t) i]->setBounds (bandArea.removeFromLeft (stripWidth));
@@ -462,32 +462,36 @@ void SonolumiClipperAudioProcessorEditor::resized()
     }
 
     centre.removeFromTop (S (6));
-    auto controls = centre.withSizeKeepingCentre (centre.getWidth(), S (84));
+    auto bottom = centre.withSizeKeepingCentre (centre.getWidth(), S (84));
 
-    // Bottom row: Oversample / Mix / Saturation aligned low, like the LINK row.
-    auto osArea = controls.removeFromLeft (S (120));
+    // 4-BAND on/off now sits where the OVERSAMPLE label used to be.
+    bandButton.setBounds (bottom.removeFromLeft (S (92)).reduced (0, S (4)));
+
+    // Oversample / Mix / Saturation centred in one row, labels below their controls.
+    const int groupW = S (110) + S (10) + S (200) + S (10) + S (160);
+    auto group = bottom.withX (bottom.getCentreX() - groupW / 2).withWidth (groupW);
+    auto osArea = group.removeFromLeft (S (110));
+    oversamplingBox.setBounds (osArea.removeFromTop (S (30)).reduced (0, S (1)));
     oversamplingLabel.setBounds (osArea.removeFromTop (S (14)));
-    oversamplingBox.setBounds (osArea.removeFromBottom (S (30)).reduced (0, S (1)));
-    controls.removeFromLeft (S (10));
-
-    auto mixArea = controls.removeFromLeft (S (236));
+    group.removeFromLeft (S (10));
+    auto mixArea = group.removeFromLeft (S (200));
+    mixSlider.setBounds (mixArea.removeFromTop (S (30)));
     mixLabel.setBounds (mixArea.removeFromTop (S (14)));
-    mixSlider.setBounds (mixArea.removeFromBottom (S (30)));
-    controls.removeFromLeft (S (10));
-
-    auto modeArea = controls.removeFromLeft (S (186));
+    group.removeFromLeft (S (10));
+    auto modeArea = group.removeFromLeft (S (160));
+    modeBox.setBounds (modeArea.removeFromTop (S (30)).reduced (0, S (1)));
     modeLabel.setBounds (modeArea.removeFromTop (S (14)));
-    modeBox.setBounds (modeArea.removeFromBottom (S (30)).reduced (0, S (1)));
-    controls.removeFromLeft (S (10));
 
-    // CEILING / SHAPE / STEREO moved to the right, beside OUTPUT.
-    auto knobStrip = centre.removeFromRight (S (250)).withTrimmedTop (S (4));
+    // CEILING / SHAPE / STEREO centred under BAND 4.
+    auto knobStrip = juce::Rectangle<int> (band4Centre - S (125), bottom.getY(), S (250), bottom.getHeight());
     auto mini = knobStrip.removeFromLeft (S (76));
     ceilingLabel.setBounds (mini.removeFromBottom (S (14)));
     ceilingKnob.setBounds (mini);
+    knobStrip.removeFromLeft (S (6));
     mini = knobStrip.removeFromLeft (S (76));
     shapeLabel.setBounds (mini.removeFromBottom (S (14)));
     shapeKnob.setBounds (mini);
+    knobStrip.removeFromLeft (S (6));
     mini = knobStrip.removeFromLeft (S (76));
     stereoLabel.setBounds (mini.removeFromBottom (S (14)));
     stereoKnob.setBounds (mini);

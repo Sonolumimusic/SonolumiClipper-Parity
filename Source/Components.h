@@ -129,6 +129,7 @@ private:
     juce::Rectangle<float> lastPlot;
     int draggingCrossover = -1;
     int hoverCrossover = -1;
+    std::array<juce::Rectangle<float>, 8> bandChipRects {};
     std::array<float, 512> heldClipY {};
     float lastClipThreshold = -999.0f;
 };
