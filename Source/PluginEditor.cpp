@@ -443,11 +443,11 @@ void SonolumiClipperAudioProcessorEditor::resized()
 
     infoOverlay.setBounds (getLocalBounds());
 
-    centre.removeFromTop (S (8));
-    display.setBounds (centre.removeFromTop (S (400)));
-    centre.removeFromTop (S (8));
+    centre.removeFromTop (S (6));
+    display.setBounds (centre.removeFromTop (S (430)));
+    centre.removeFromTop (S (6));
 
-    auto bandArea = centre.removeFromTop (S (140));
+    auto bandArea = centre.removeFromTop (S (120));
     auto bandHeader = bandArea.removeFromTop (S (22));
     bandButton.setBounds (bandHeader.removeFromLeft (S (92)).reduced (0, S (2)));
     crossoverHint.setBounds (bandHeader.withTrimmedLeft (S (8)).withTrimmedBottom (S (2)));
@@ -461,8 +461,8 @@ void SonolumiClipperAudioProcessorEditor::resized()
             bandArea.removeFromLeft (gap);
     }
 
-    centre.removeFromTop (S (8));
-    auto controls = centre.withSizeKeepingCentre (centre.getWidth(), S (100)).translated (0, S (8));
+    centre.removeFromTop (S (6));
+    auto controls = centre.withSizeKeepingCentre (centre.getWidth(), S (84));
 
     auto osArea = controls.removeFromLeft (S (120));
     oversamplingLabel.setBounds (osArea.removeFromTop (S (14)));

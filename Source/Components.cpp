@@ -246,9 +246,9 @@ void Tagline::paint (juce::Graphics& g)
     drawScrewedPlate (g, r.reduced (1.0f), 6.0f, 3.0f);
     if (infoLit) { g.setColour (ui::cyan.withAlpha (0.12f)); g.fillRoundedRectangle (r.reduced (2.0f), 6.0f); g.setColour (ui::cyan.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (2.0f), 6.0f, 1.4f); }
     r = r.reduced (8.0f);
-    g.setFont (SonolumiLookAndFeel::uiFont (11.5f, true)); g.setColour (infoLit ? ui::cyan : ui::muted);
+    g.setFont (SonolumiLookAndFeel::uiFont (11.5f, true)); g.setColour (ui::muted);
     g.drawText ("SONOLUMI AUDIO", r.removeFromTop (r.getHeight() * 0.5f), juce::Justification::centred, false);
-    g.setFont (SonolumiLookAndFeel::uiFont (11.5f, false)); g.setColour (infoLit ? ui::cyan : ui::muted);
+    g.setFont (SonolumiLookAndFeel::uiFont (11.5f, false)); g.setColour (ui::cyan);
     g.drawText ("sound 2 light", r, juce::Justification::centred, false);
 }
 void Tagline::mouseDown (const juce::MouseEvent&)
@@ -392,11 +392,11 @@ void MainDisplay::paint (juce::Graphics& g)
     g.drawRoundedRectangle (r.reduced (3.5f), 6.0f, 1.0f);
 
     auto inner = r.reduced (11.0f);
-    auto header = inner.removeFromTop (24.0f);
+    auto header = inner.removeFromTop (8.0f);
 
     // Analyzer labels intentionally omitted for a clean hardware look.
 
-    auto plot = inner.reduced (8.0f, 4.0f);
+    auto plot = inner.reduced (6.0f, 2.0f);
 
     // Grid.
     for (int i = 0; i <= 6; ++i)
@@ -416,15 +416,15 @@ void MainDisplay::paint (juce::Graphics& g)
 
     g.setFont (SonolumiLookAndFeel::monoFont (14.0f));
     g.setColour (ui::muted.withAlpha (0.8f));
-    g.drawText ("40 Hz", juce::Rectangle<float> (xForFrequency (40.0f, plot) - 20.0f, plot.getY() - 14.0f, 40.0f, 12.0f),
+    g.drawText ("40 Hz", juce::Rectangle<float> (xForFrequency (40.0f, plot) - 20.0f, plot.getY() - 11.0f, 40.0f, 10.0f),
                 juce::Justification::centred, false);
-    g.drawText ("120 Hz", juce::Rectangle<float> (xForFrequency (120.0f, plot) - 22.0f, plot.getY() - 14.0f, 44.0f, 12.0f),
+    g.drawText ("120 Hz", juce::Rectangle<float> (xForFrequency (120.0f, plot) - 22.0f, plot.getY() - 11.0f, 44.0f, 10.0f),
                 juce::Justification::centred, false);
-    g.drawText ("1 kHz", juce::Rectangle<float> (xForFrequency (1000.0f, plot) - 20.0f, plot.getY() - 14.0f, 40.0f, 12.0f),
+    g.drawText ("1 kHz", juce::Rectangle<float> (xForFrequency (1000.0f, plot) - 20.0f, plot.getY() - 11.0f, 40.0f, 10.0f),
                 juce::Justification::centred, false);
-    g.drawText ("5 kHz", juce::Rectangle<float> (xForFrequency (5000.0f, plot) - 20.0f, plot.getY() - 14.0f, 40.0f, 12.0f),
+    g.drawText ("5 kHz", juce::Rectangle<float> (xForFrequency (5000.0f, plot) - 20.0f, plot.getY() - 11.0f, 40.0f, 10.0f),
                 juce::Justification::centred, false);
-    g.drawText ("15 kHz", juce::Rectangle<float> (xForFrequency (15000.0f, plot) - 22.0f, plot.getY() - 14.0f, 44.0f, 12.0f),
+    g.drawText ("15 kHz", juce::Rectangle<float> (xForFrequency (15000.0f, plot) - 22.0f, plot.getY() - 11.0f, 44.0f, 10.0f),
                 juce::Justification::centred, false);
 
     lastPlot = plot;
@@ -762,8 +762,8 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     const float yRange = 1.25f, topY = plot.getY() + 2.0f, botY = plot.getBottom() - 2.0f;
     auto yOf = [&] (float v) { return juce::jmap (juce::jlimit (-yRange, yRange, v), -yRange, yRange, botY, topY); };
 
-    juce::Path wave, liveRed, holdRed;
-    bool started = false, liveStarted = false; float peak = 0.0f;
+    juce::Path wave, waveNormal, liveRed, holdRed;
+    bool started = false, normalStarted = false, liveStarted = false; float peak = 0.0f;
     for (int i = 0; i < span; ++i)
     {
         const auto index = juce::jlimit (0, (int) samples.size() - 1, startIdx + i);
@@ -773,6 +773,8 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
         peak = juce::jmax (peak, std::abs (samples[(size_t) index]));
         if (! started) { wave.startNewSubPath (x, y); started = true; } else wave.lineTo (x, y);
         const bool clipped = (v > thresh) || (v < -thresh);
+        if (! clipped) { if (! normalStarted) { waveNormal.startNewSubPath (x, y); normalStarted = true; } else waveNormal.lineTo (x, y); }
+        else normalStarted = false;
         if (clipped)
         {
             const int bin = juce::jlimit (0, 511, i * 512 / span);
@@ -807,11 +809,11 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     g.setColour (ui::purple.withAlpha (0.06f + 0.30f * lum));
     g.strokePath (wave, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (ui::cyan.withAlpha (0.18f + 0.45f * lum));
-    g.strokePath (wave, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.strokePath (waveNormal, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (ui::cyan.withAlpha (0.55f + 0.45f * lum));
-    g.strokePath (wave, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.strokePath (waveNormal, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (juce::Colours::white.withAlpha (0.25f + 0.55f * lum));
-    g.strokePath (wave, juce::PathStrokeType (0.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.strokePath (waveNormal, juce::PathStrokeType (0.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     if (holdStarted)
     {
         g.setColour (ui::red.withAlpha (0.30f));
@@ -963,14 +965,7 @@ void LedMeter::paint (juce::Graphics& g)
 
     g.setFont (SonolumiLookAndFeel::monoFont (11.0f));
 
-    if (input)
-    {
-        const auto rmsDb = juce::Decibels::gainToDecibels (processor.getEngine().getInputRms(), -72.0f);
-        g.setColour (ui::cyan.withAlpha (0.85f));
-        g.drawText ("RMS " + juce::String (juce::jmax (-72.0f, rmsDb), 1) + " dB",
-                    footer.removeFromTop (14.0f), juce::Justification::centred, false);
-    }
-    // Gain reduction is shown once, in the output StatsPanel above its history graph.
+    // Meter footers intentionally empty: values are shown in the adjacent table.
 }
 
 StatsPanel::StatsPanel (SonolumiClipperAudioProcessor& p, bool isInput)
@@ -1018,52 +1013,6 @@ void StatsPanel::paint (juce::Graphics& g)
     auto inner = r.reduced (7.0f, 6.0f);
     auto header = inner.removeFromTop (13.0f);
 
-
-    if (! input)
-    {
-        g.setColour (ui::orange.withAlpha (0.9f));
-        g.drawText ("GR " + juce::String (gr, 1), header, juce::Justification::centredRight, false);
-
-        auto graph = inner.removeFromTop (44.0f).reduced (0.0f, 3.0f);
-        g.setColour (ui::background.withAlpha (0.85f));
-        g.fillRoundedRectangle (graph, 3.0f);
-        g.setColour (ui::text.withAlpha (0.06f));
-        for (int i = 1; i < 4; ++i)
-        {
-            const auto y = graph.getY() + graph.getHeight() * (float) i / 4.0f;
-            g.drawLine (graph.getX(), y, graph.getRight(), y, 0.8f);
-        }
-
-        juce::Path history;
-        for (int i = 0; i < historySize; ++i)
-        {
-            const auto value = grHistory[(size_t) ((historyWrite + i) % historySize)];
-            const auto x = graph.getX() + (float) i / (float) (historySize - 1) * graph.getWidth();
-            const auto y = graph.getBottom() - juce::jlimit (0.0f, 12.0f, value) / 12.0f * graph.getHeight();
-            if (i == 0)
-                history.startNewSubPath (x, y);
-            else
-                history.lineTo (x, y);
-        }
-
-        auto area = history;
-        area.lineTo (graph.getRight(), graph.getBottom());
-        area.lineTo (graph.getX(), graph.getBottom());
-        area.closeSubPath();
-
-        juce::ColourGradient fill (ui::orange.withAlpha (0.34f), graph.getX(), graph.getY(),
-                                   ui::orange.withAlpha (0.04f), graph.getX(), graph.getBottom(), false);
-        g.setGradientFill (fill);
-        g.fillPath (area);
-
-        g.setColour (ui::orange.withAlpha (0.9f));
-        g.strokePath (history, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved,
-                                                    juce::PathStrokeType::rounded));
-        g.setColour (ui::text.withAlpha (0.05f));
-        g.drawRoundedRectangle (graph, 3.0f, 0.8f);
-
-        inner.removeFromTop (3.0f);
-    }
 
     struct Row { const char* label; juce::String value; juce::Colour colour; };
     std::array<Row, 3> rows;
@@ -1192,17 +1141,17 @@ void BandStrip::paint (juce::Graphics& g)
 
 void BandStrip::resized()
 {
-    auto r = getLocalBounds().reduced (7);
-    r.removeFromTop (12);
-    modeBox.setBounds (r.removeFromTop (22));
-    r.removeFromTop (10);
-    gainSlider.setBounds (r.removeFromTop (24));
+    auto r = getLocalBounds().reduced (6);
     r.removeFromTop (8);
+    modeBox.setBounds (r.removeFromTop (20));
+    r.removeFromTop (6);
+    gainSlider.setBounds (r.removeFromTop (20));
+    r.removeFromTop (4);
 
     auto buttons = r.removeFromTop (22);
-    muteButton.setBounds (buttons.removeFromLeft (28));
-    buttons.removeFromLeft (5);
-    soloButton.setBounds (buttons.removeFromLeft (28));
+    muteButton.setBounds (buttons.removeFromLeft (30).reduced (0, 1));
+    buttons.removeFromLeft (4);
+    soloButton.setBounds (buttons.removeFromLeft (30).reduced (0, 1));
 }
 
 
