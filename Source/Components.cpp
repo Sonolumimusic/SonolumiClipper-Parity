@@ -394,11 +394,7 @@ void MainDisplay::paint (juce::Graphics& g)
     auto inner = r.reduced (11.0f);
     auto header = inner.removeFromTop (24.0f);
 
-    g.setFont (SonolumiLookAndFeel::monoFont (11.0f));
-    g.setColour (ui::muted);
-    g.drawText ("SPECTRUM / CLIP CEILING", header, juce::Justification::centredLeft, false);
-    g.setColour (ui::cyan.withAlpha (0.8f));
-    g.drawText ("SONOLUMI ENGINE  -+  OVERSAMPLED", header, juce::Justification::centredRight, false);
+    // Analyzer labels intentionally omitted for a clean hardware look.
 
     auto plot = inner.reduced (8.0f, 4.0f);
 
@@ -418,7 +414,7 @@ void MainDisplay::paint (juce::Graphics& g)
         g.drawLine (x, plot.getY(), x, plot.getBottom(), 1.0f);
     }
 
-    g.setFont (SonolumiLookAndFeel::monoFont (11.5f));
+    g.setFont (SonolumiLookAndFeel::monoFont (14.0f));
     g.setColour (ui::muted.withAlpha (0.8f));
     g.drawText ("40 Hz", juce::Rectangle<float> (xForFrequency (40.0f, plot) - 20.0f, plot.getY() - 14.0f, 40.0f, 12.0f),
                 juce::Justification::centred, false);
@@ -437,9 +433,9 @@ void MainDisplay::paint (juce::Graphics& g)
     drawCrossovers (g, plot);
 
     auto hud = plot.reduced (6.0f);
-    auto bottom = hud.removeFromBottom (118.0f);
-    drawTransfer (g, bottom.removeFromLeft (190.0f));
-    drawScope (g, bottom.removeFromRight (360.0f));
+    auto bottom = hud.removeFromBottom (158.0f);
+    drawTransfer (g, bottom.removeFromLeft (150.0f));
+    drawScope (g, bottom.removeFromRight (470.0f));
 }
 
 void MainDisplay::drawCrossovers (juce::Graphics& g, juce::Rectangle<float> plot)
@@ -491,9 +487,13 @@ void MainDisplay::drawCrossovers (juce::Graphics& g, juce::Rectangle<float> plot
 void MainDisplay::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> plot)
 {
     std::fill (fftData.begin(), fftData.end(), 0.0f);
-    processor.getScopeSamples (fftData.data(), 2048);
+    processor.getScopeSamples (fftData.data(), 2048, SonolumiClipperAudioProcessor::ScopeSource::output);
+    processor.getScopeSamples (inputFftData.data(), 2048, SonolumiClipperAudioProcessor::ScopeSource::input);
+    for (int i = 0; i < 2048; ++i) clippedFftData[(size_t) i] = juce::jmax (0.0f, inputFftData[(size_t) i] - fftData[(size_t) i]);
     window.multiplyWithWindowingTable (fftData.data(), 2048);
+    window.multiplyWithWindowingTable (clippedFftData.data(), 2048);
     fft.performFrequencyOnlyForwardTransform (fftData.data());
+    fft.performFrequencyOnlyForwardTransform (clippedFftData.data());
 
     const auto sampleRate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 48000.0;
     const auto bins = 1024;
@@ -563,6 +563,33 @@ void MainDisplay::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> plot)
     g.strokePath (outline, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (juce::Colours::white.withAlpha (0.55f));
     g.strokePath (outline, juce::PathStrokeType (0.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+    // Clipped (removed) frequency content, drawn in red alongside the live wave.
+    const auto ceilingDb = rawValue (processor, params::ceiling);
+    juce::Path clippedPath; bool clipStarted = false;
+    for (int i = 0; i <= steps; ++i)
+    {
+        const auto t = (float) i / (float) steps;
+        const auto freq = 20.0f * std::pow (1000.0f, t);
+        const auto exact = freq / (float) (sampleRate * 0.5) * (float) bins;
+        const auto b0 = juce::jlimit (0, bins - 1, (int) exact);
+        const auto b1 = juce::jlimit (0, bins - 1, b0 + 1);
+        const auto frac = juce::jlimit (0.0f, 1.0f, exact - (float) b0);
+        const auto mag = juce::jmax (1.0e-7f, clippedFftData[(size_t) b0] * (1.0f - frac) + clippedFftData[(size_t) b1] * frac);
+        const auto db = juce::jlimit (-80.0f, 6.0f, 20.0f * std::log10 (mag / 256.0f));
+        if (db < ceilingDb - 24.0f) continue;
+        const auto y = juce::jmap (db, -80.0f, 6.0f, plot.getBottom(), plot.getY() + 4.0f);
+        const auto x = plot.getX() + t * plot.getWidth();
+        if (! clipStarted) { clippedPath.startNewSubPath (x, y); clipStarted = true; }
+        else clippedPath.lineTo (x, y);
+    }
+    if (clipStarted)
+    {
+        g.setColour (ui::red.withAlpha (0.20f));
+        g.strokePath (clippedPath, juce::PathStrokeType (8.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (ui::red.withAlpha (0.90f));
+        g.strokePath (clippedPath, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
 }
 
 void MainDisplay::drawCeiling (juce::Graphics& g, juce::Rectangle<float> plot)
@@ -627,11 +654,6 @@ void MainDisplay::drawCeiling (juce::Graphics& g, juce::Rectangle<float> plot)
     g.strokePath (ceiling, juce::PathStrokeType (0.7f, juce::PathStrokeType::curved,
                                                  juce::PathStrokeType::rounded));
 
-    g.setFont (SonolumiLookAndFeel::monoFont (11.0f));
-    g.setColour (ui::red.withAlpha (0.95f));
-    g.drawText (juce::String (ceilingDb, 1) + " dB CEILING",
-                juce::Rectangle<float> (plot.getX() + 4.0f, plot.getY() - 1.0f, 150.0f, 12.0f),
-                juce::Justification::centredLeft, false);
 
     const std::array<float, 4> centres {
         (20.0f + x1) * 0.5f, (x1 + x2) * 0.5f, (x2 + x3) * 0.5f, (x3 + 20000.0f) * 0.5f
@@ -722,7 +744,7 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     auto inner = area.reduced (9.0f, 6.0f);
     auto title = inner.removeFromTop (14.0f);
     g.setFont (SonolumiLookAndFeel::monoFont (10.5f)); g.setColour (ui::text);
-    g.drawText ("WAVEFORM", title.removeFromLeft (90.0f), juce::Justification::centredLeft, false);
+    g.drawText ("WAVEFORM", title.removeFromLeft (110.0f), juce::Justification::centredLeft, false);
     g.setColour (ui::purple); g.drawText ("CLIP / HOLD", title, juce::Justification::centredRight, false);
     const auto plot = inner.reduced (1.0f);
     g.setColour (ui::text.withAlpha (0.08f)); g.drawLine (plot.getX(), plot.getCentreY(), plot.getRight(), plot.getCentreY(), 1.0f);
@@ -773,8 +795,6 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     g.setColour (ui::red.withAlpha (0.60f));
     g.drawLine (plot.getX(), yT, plot.getRight(), yT, 1.2f);
     g.drawLine (plot.getX(), yB, plot.getRight(), yB, 1.2f);
-    g.setFont (SonolumiLookAndFeel::monoFont (9.0f)); g.setColour (ui::red.withAlpha (0.95f));
-    g.drawText ("CEILING", juce::Rectangle<float> (plot.getX() + 4.0f, yT - 12.0f, 60.0f, 11.0f), juce::Justification::centredLeft, false);
 
     const float lum = juce::jlimit (0.0f, 1.0f, peak);
     if (started)
@@ -842,14 +862,14 @@ void LedMeter::paint (juce::Graphics& g)
     auto inner = r.reduced (7.0f, 6.0f);
     auto header = inner.removeFromTop (14.0f);
 
-    g.setFont (SonolumiLookAndFeel::monoFont (11.5f));
+    g.setFont (SonolumiLookAndFeel::monoFont (14.0f));
     g.setColour (ui::muted);
     g.drawText (input ? "INPUT" : "OUTPUT", header, juce::Justification::centred, false);
 
     auto readout = inner.removeFromTop (22.0f);
     const auto maxDb = juce::jmax (levelDb[0], levelDb[1]);
 
-    g.setFont (SonolumiLookAndFeel::monoFont (15.0f));
+    g.setFont (SonolumiLookAndFeel::monoFont (17.0f));
     g.setColour (maxDb > -0.1f ? ui::red : ui::text.withAlpha (0.95f));
     g.drawText (maxDb <= -60.0f ? "-inf dB" : juce::String (maxDb, 1) + " dB",
                 readout, juce::Justification::centred, false);
@@ -920,7 +940,7 @@ void LedMeter::paint (juce::Graphics& g)
             g.fillRect (bar.getX(), peakY - 1.0f, bar.getWidth(), 2.0f);
         }
 
-        g.setFont (SonolumiLookAndFeel::monoFont (7.5f));
+        g.setFont (SonolumiLookAndFeel::monoFont (11.0f));
         g.setColour (ui::muted.withAlpha (0.75f));
         g.drawText (channel == 0 ? "L" : "R",
                     juce::Rectangle<float> (bar.getX(), labels.getY(), bar.getWidth(), labels.getHeight()),
@@ -930,7 +950,7 @@ void LedMeter::paint (juce::Graphics& g)
     drawBar (0, leftBar);
     drawBar (1, rightBar);
 
-    g.setFont (SonolumiLookAndFeel::monoFont (7.0f));
+    g.setFont (SonolumiLookAndFeel::monoFont (13.0f));
     g.setColour (ui::muted.withAlpha (0.6f));
 
     for (int d : { 0, -6, -12, -18, -24, -30, -36, -42, -48, -54, -60 })
@@ -1003,10 +1023,6 @@ void StatsPanel::paint (juce::Graphics& g)
     auto inner = r.reduced (7.0f, 6.0f);
     auto header = inner.removeFromTop (13.0f);
 
-    g.setFont (SonolumiLookAndFeel::monoFont (10.5f));
-    g.setColour (ui::muted);
-    g.drawText (input ? "INPUT METERING" : "OUTPUT METERING", header,
-                juce::Justification::centredLeft, false);
 
     if (! input)
     {
@@ -1076,11 +1092,11 @@ void StatsPanel::paint (juce::Graphics& g)
     for (auto& row : rows)
     {
         auto line = inner.removeFromTop (rowHeight);
-        g.setFont (SonolumiLookAndFeel::monoFont (10.0f));
+        g.setFont (SonolumiLookAndFeel::monoFont (13.0f));
         g.setColour (ui::muted.withAlpha (0.9f));
         g.drawText (row.label, line.removeFromLeft (line.getWidth() * 0.52f),
                     juce::Justification::centredLeft, false);
-        g.setFont (SonolumiLookAndFeel::monoFont (11.5f));
+        g.setFont (SonolumiLookAndFeel::monoFont (14.0f));
         g.setColour (row.colour.withAlpha (0.95f));
         g.drawText (row.value, line, juce::Justification::centredRight, false);
 
@@ -1171,7 +1187,7 @@ void BandStrip::paint (juce::Graphics& g)
     const auto low = band == 0 ? 20.0f : (band == 1 ? x1 : (band == 2 ? x2 : x3));
     const auto high = band == 0 ? x1 : (band == 1 ? x2 : (band == 2 ? x3 : 20000.0f));
     g.setColour (ui::muted);
-    g.setFont (SonolumiLookAndFeel::monoFont (10.0f));
+    g.setFont (SonolumiLookAndFeel::monoFont (13.0f));
     const auto gainId = juce::String ("bandGain") + juce::String (band + 1);
     const auto gain = rawValue (processor, gainId.toRawUTF8());
     g.setColour (ui::orange.withAlpha (0.85f * dim));
