@@ -187,15 +187,17 @@ void SonolumiClipperAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
         inputScopeWrite.store (index, std::memory_order_relaxed);
     }
 
-    if (getParameterValue (params::power) < 0.5f)
-    {
-        p.inputDb = 0.0f;
-        p.outputDb = 0.0f;
-        p.mix = 0.0f;
-        p.delta = 0;
-    }
+    // Hard mute states. The dry path is untouched by design at MIX 0, so a
+    // muted input or a powered-down console must silence the whole output —
+    // not just the wet branch. Output minimum silences on its own, but is
+    // included here so every mute behaves identically.
+    const bool silent = getParameterValue (params::power) < 0.5f
+                     || getParameterValue (params::input) <= -23.9f
+                     || getParameterValue (params::output) <= -23.9f;
 
     engine.process (buffer, p);
+    if (silent)
+        buffer.clear();
 
     if (p.oversampling != lastOversampling || p.phase != lastPhase)
     {

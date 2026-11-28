@@ -146,5 +146,41 @@ int main()
             printMetrics (t.label, measure (out));
         }
     }
+
+    // Power-off mute: the lit O is a real mute, not a bypass.
+    {
+        juce::OwnedArray<juce::PluginDescription> types;
+        juce::String err;
+        format.findAllTypesForFile (types, "C:/Program Files/Common Files/VST3/Sonolumi Clipper.vst3");
+        if (! types.isEmpty())
+        {
+            if (auto proc = pmgr.createPluginInstance (*types[0], sr, block, err))
+            {
+                setParam (proc.get(), "Power", "Off");
+                proc->setPlayConfigDetails (2, 2, sr, block);
+                proc->prepareToPlay (sr, block);
+                juce::MidiBuffer midi;
+                juce::AudioBuffer<float> b (2, block);
+                b.clear();
+                for (int i = 0; i < 200; ++i) proc->processBlock (b, midi);
+                double peak = 0.0;
+                for (int s = 0; s < (int) sr; s += block)
+                {
+                    const int n = (int) std::min ((size_t) block, (size_t) ((int) sr - s));
+                    b.clear();
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float v = 0.8f * std::sin (6.28318 * 220.0 * (s + i) / sr);
+                        b.setSample (0, i, v); b.setSample (1, i, v);
+                    }
+                    proc->processBlock (b, midi);
+                    for (int i = 0; i < n; ++i)
+                        peak = std::max (peak, (double) std::abs (b.getSample (0, i)));
+                }
+                std::printf ("\nPOWER OFF CHECK  peak = %.10f  %s\n", peak,
+                             peak < 1.0e-6 ? "SILENT" : "AUDIBLE");
+            }
+        }
+    }
     return 0;
 }
