@@ -495,7 +495,7 @@ void SonolumiClipperAudioProcessorEditor::resized()
     const int knobW = S (88), knobGap = S (8);
     const int knobTotal = 3 * knobW + 2 * knobGap;
     const int knobX = juce::jmin (centre.getRight() - S (10) - knobTotal, band4Centre - knobTotal / 2);
-    const int knobY = linkY - S (14) - gap - knobH;
+    const int knobY = linkY - S (22) - gap - knobH;
     auto k1 = juce::Rectangle<int> (knobX, knobY, knobW, knobH);
     ceilingLabel.setBounds (k1.removeFromBottom (S (14)));
     ceilingKnob.setBounds (k1);
