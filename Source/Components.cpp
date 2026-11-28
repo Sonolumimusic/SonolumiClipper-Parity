@@ -1152,8 +1152,15 @@ void BandStrip::setBandActive (bool shouldBeActive)
 
 void BandStrip::timerCallback()
 {
+    bool isSolo = false;
     if (auto* raw = processor.apvts.getRawParameterValue (params::bandSolo))
-        soloButton.setToggleState ((int) raw->load() == band + 1, juce::dontSendNotification);
+    {
+        isSolo = (int) raw->load() == band + 1;
+        soloButton.setToggleState (isSolo, juce::dontSendNotification);
+    }
+    const auto muteId = (juce::String ("bandMute") + juce::String (band + 1)).toRawUTF8();
+    const bool isMute = rawValue (processor, muteId) > 0.5f;
+    active = isSolo || isMute;
 
     soloButton.setColour (juce::TextButton::buttonOnColourId, ui::orange);
     repaint();
@@ -1167,8 +1174,9 @@ void BandStrip::paint (juce::Graphics& g)
     gainSlider.setColour (juce::Slider::trackColourId, mbOn ? ui::cyan : ui::muted.withAlpha (0.25f));
     g.setColour (ui::panelDark.withAlpha (0.72f));
     g.fillRoundedRectangle (r, 5.0f);
-    g.setColour (active ? ui::cyanDim.withAlpha (0.4f) : ui::muted.withAlpha (0.2f));
-    g.drawRoundedRectangle (r, 5.0f, 1.0f);
+    if (active) { g.setColour (ui::cyan.withAlpha (0.35f)); g.fillRoundedRectangle (r.expanded (1.0f), 6.0f); }
+    g.setColour (active ? ui::cyan.withAlpha (0.95f) : ui::muted.withAlpha (0.2f));
+    g.drawRoundedRectangle (r, 5.0f, active ? 2.0f : 1.0f);
 
     auto title = r.reduced (7.0f).removeFromTop (14.0f);
     g.setFont (SonolumiLookAndFeel::monoFont (11.0f));
@@ -1206,7 +1214,7 @@ void BandStrip::paint (juce::Graphics& g)
 void BandStrip::resized()
 {
     auto r = getLocalBounds().reduced (6);
-    r.removeFromTop (8);
+    r.removeFromTop (20);
     modeBox.setBounds (r.removeFromTop (20));
     r.removeFromTop (6);
     gainSlider.setBounds (r.removeFromTop (20));

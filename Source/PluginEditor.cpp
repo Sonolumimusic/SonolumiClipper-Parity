@@ -398,19 +398,21 @@ void SonolumiClipperAudioProcessorEditor::resized()
     tagline.setBounds (header.removeFromRight (S (180)));
     logo.setBounds (header);
 
-    // Preset + transport left of the logo; DELTA / A/B / M/S / PHASE right of the logo.
-    auto presetArea = header.removeFromLeft (S (340)).withTrimmedTop (S (10)).withTrimmedBottom (S (10));
-    presetBox.setBounds (presetArea.removeFromLeft (S (250)));
+    // Symmetrical header: preset menu + stacked arrows on the left, mode buttons on the right.
+    const int sideW = S (232);
+    auto presetArea = header.removeFromLeft (sideW).withTrimmedTop (S (9)).withTrimmedBottom (S (9));
+    presetBox.setBounds (presetArea.removeFromLeft (S (198)));
     presetArea.removeFromLeft (S (4));
-    prevButton.setBounds (presetArea.removeFromLeft (S (28)).reduced (0, S (10)));
-    nextButton.setBounds (presetArea.removeFromLeft (S (28)).reduced (0, S (10)));
+    auto arrowStack = presetArea.withWidth (S (26));
+    prevButton.setBounds (arrowStack.removeFromTop (arrowStack.getHeight() / 2).reduced (0, 1));
+    nextButton.setBounds (arrowStack.reduced (0, 1));
 
-    auto btnArea = header.removeFromRight (S (300)).withTrimmedTop (S (10)).withTrimmedBottom (S (10));
+    auto btnArea = header.removeFromRight (sideW).withTrimmedTop (S (9)).withTrimmedBottom (S (9));
     auto stackPair = [] (juce::Rectangle<int> slot, juce::Button& upper, juce::Button& lower)
     { auto h = slot.getHeight() / 2; upper.setBounds (slot.removeFromTop (h).reduced (0, 1)); lower.setBounds (slot.reduced (0, 1)); };
-    stackPair (btnArea.removeFromLeft (S (72)).reduced (0, S (2)), deltaButton, abButton);
-    btnArea.removeFromLeft (S (6));
-    stackPair (btnArea.removeFromLeft (S (72)).reduced (0, S (2)), msButton, phaseButton);
+    auto btnStack = btnArea.withWidth (S (70)).translated (S (sideW - 70), 0);
+    stackPair (btnStack, deltaButton, abButton);
+    stackPair (btnArea.withWidth (S (70)), msButton, phaseButton);
 
     auto area = getLocalBounds();
     area.removeFromTop (S (74));
@@ -463,7 +465,7 @@ void SonolumiClipperAudioProcessorEditor::resized()
     }
 
     centre.removeFromTop (S (6));
-    auto bottom = centre.withSizeKeepingCentre (centre.getWidth(), S (84));
+    auto bottom = centre.withSizeKeepingCentre (centre.getWidth(), S (84)).translated (0, S (14));
 
     // 4-BAND toggle: same compact size as the LINK button.
     auto bandSlot = bottom.removeFromLeft (S (92));

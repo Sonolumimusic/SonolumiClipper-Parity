@@ -51,7 +51,7 @@ private:
     juce::TextButton infoButton { "i" };
     InfoOverlay infoOverlay;
     sonolumi::LitButton msButton { "M/S" };
-    sonolumi::LitButton phaseButton { "MIN PHASE" };
+    sonolumi::LitButton phaseButton { "PHASE" };
     juce::TextButton deltaButton { "DELTA" };
     juce::TextButton abButton { "A/B" };
     juce::TextButton linkButton { "LINK" };
