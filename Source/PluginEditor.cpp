@@ -398,6 +398,20 @@ void SonolumiClipperAudioProcessorEditor::resized()
     tagline.setBounds (header.removeFromRight (S (180)));
     logo.setBounds (header);
 
+    // Preset + transport left of the logo; DELTA / A/B / M/S / PHASE right of the logo.
+    auto presetArea = header.removeFromLeft (S (340)).withTrimmedTop (S (10)).withTrimmedBottom (S (10));
+    presetBox.setBounds (presetArea.removeFromLeft (S (250)));
+    presetArea.removeFromLeft (S (4));
+    prevButton.setBounds (presetArea.removeFromLeft (S (28)).reduced (0, S (10)));
+    nextButton.setBounds (presetArea.removeFromLeft (S (28)).reduced (0, S (10)));
+
+    auto btnArea = header.removeFromRight (S (300)).withTrimmedTop (S (10)).withTrimmedBottom (S (10));
+    auto stackPair = [] (juce::Rectangle<int> slot, juce::Button& upper, juce::Button& lower)
+    { auto h = slot.getHeight() / 2; upper.setBounds (slot.removeFromTop (h).reduced (0, 1)); lower.setBounds (slot.reduced (0, 1)); };
+    stackPair (btnArea.removeFromLeft (S (72)).reduced (0, S (2)), deltaButton, abButton);
+    btnArea.removeFromLeft (S (6));
+    stackPair (btnArea.removeFromLeft (S (72)).reduced (0, S (2)), msButton, phaseButton);
+
     auto area = getLocalBounds();
     area.removeFromTop (S (74));
     area.removeFromBottom (S (30));
@@ -427,24 +441,11 @@ void SonolumiClipperAudioProcessorEditor::resized()
     outputKnob.setBounds (rightBottom.removeFromTop (S (108)).reduced (S (4), 0));
     outputLabel.setBounds (rightBottom.removeFromTop (S (18)));
 
-    auto top = centre.removeFromTop (S (48));
-    // (M/S now shares MIN PHASE's lit slot, see below.)
-    presetBox.setBounds (top.removeFromLeft (S (250)).reduced (0, S (7)));
-    top.removeFromLeft (S (4));
-    prevButton.setBounds (top.removeFromLeft (S (28)).reduced (0, S (7)));
-    nextButton.setBounds (top.removeFromLeft (S (28)).reduced (0, S (7)));
-    top.removeFromLeft (S (10));
-    auto stackPair = [] (juce::Rectangle<int> slot, juce::Button& upper, juce::Button& lower) { auto h = slot.getHeight() / 2; upper.setBounds (slot.removeFromTop (h).reduced (0, 1)); lower.setBounds (slot.reduced (0, 1)); };
-    stackPair (top.removeFromLeft (S (70)).reduced (0, S (3)), deltaButton, abButton);
-    top.removeFromLeft (S (8));
-    // M/S above MIN PHASE, A/B above DELTA - identical size, preset-height row.
-    stackPair (top.removeFromLeft (S (70)).reduced (0, S (3)), msButton, phaseButton);
-
 
     infoOverlay.setBounds (getLocalBounds());
 
-    centre.removeFromTop (S (6));
-    display.setBounds (centre.removeFromTop (S (430)));
+    // Spectrum now starts at the top of the content area (no separate button row).
+    display.setBounds (centre.removeFromTop (S (472)));
     centre.removeFromTop (S (6));
 
     auto bandArea = centre.removeFromTop (S (120));

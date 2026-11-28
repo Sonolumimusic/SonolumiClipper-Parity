@@ -514,7 +514,7 @@ void MainDisplay::drawBandChips (juce::Graphics& g, juce::Rectangle<float> plot)
                                          (x2 + x3) * 0.5f, (x3 + 20000.0f) * 0.5f };
     const bool mbOn = rawValue (processor, params::multiband) > 0.5f;
     const int solo = (int) rawValue (processor, params::bandSolo);
-    const float y = plot.getBottom() - 18.0f;
+    const float y = plot.getY() + 34.0f;
 
     for (int b = 0; b < 4; ++b)
     {
