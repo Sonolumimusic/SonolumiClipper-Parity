@@ -1076,7 +1076,7 @@ void StatsPanel::paint (juce::Graphics& g)
     }
     else
     {
-        rows = { { { "TRUE PEAK", juce::String (truePeakDb, 1) + " dB",
+        rows = { { { "TP", juce::String (truePeakDb, 1) + " dB",
                      truePeakDb > -0.2f ? ui::red : ui::cyan },
                    { "LUFS-I", juce::String (lufsI, 1), ui::text },
                    { "LUFS-S", juce::String (lufsS, 1), ui::green } } };
