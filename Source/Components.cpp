@@ -167,40 +167,39 @@ void SonolumiLogo::paint (juce::Graphics& g)
     const auto oRadius = oSize * 0.5f;
     const auto glowStep = juce::jmax (2.0f, oRadius * 0.18f);
 
-    for (int i = 7; i >= 1; --i)
+    // The second O is a pure halo: an open ring of light when powered, a quiet
+    // dark ring when off. No filled glass disc.
+    for (int i = 8; i >= 1; --i)
     {
-        g.setColour (cyan.withAlpha ((0.014f + 0.012f * (hovered ? 1.0f : 0.0f)) * (float) i * lit));
-        g.fillEllipse (oCentre.x - oRadius - (float) i * glowStep,
-                       oCentre.y - oRadius - (float) i * glowStep,
-                       oRadius * 2.0f + (float) i * glowStep * 2.0f,
-                       oRadius * 2.0f + (float) i * glowStep * 2.0f);
+        const auto e = (float) i * juce::jmax (2.0f, oRadius * 0.16f);
+        g.setColour (cyan.withAlpha (powerOn ? 0.075f / (float) i : 0.012f / (float) i));
+        g.drawEllipse (oCentre.x - oRadius - e, oCentre.y - oRadius - e,
+                       oRadius * 2.0f + e * 2.0f, oRadius * 2.0f + e * 2.0f, 1.6f);
     }
 
-    // Lit glass disc.
-    juce::ColourGradient disc (cyan.brighter (0.35f), oCentre.x - oRadius * 0.3f, oCentre.y - oRadius * 0.5f,
-                               cyan.withAlpha (0.05f), oCentre.x + oRadius * 0.4f, oCentre.y + oRadius * 0.6f, true);
-    disc.addColour (0.45, cyan.withAlpha (powerOn ? 0.55f : 0.08f));
-    g.setGradientFill (disc);
+    if (hovered)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.28f));
+        g.drawEllipse (oCentre.x - oRadius - 3.0f, oCentre.y - oRadius - 3.0f,
+                       oRadius * 2.0f + 6.0f, oRadius * 2.0f + 6.0f, 1.2f);
+    }
+
+    // Dark well inside the ring, with a soft inner shadow.
+    g.setColour (ui::background.withAlpha (0.92f));
     g.fillEllipse (oCentre.x - oRadius, oCentre.y - oRadius, oRadius * 2.0f, oRadius * 2.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.drawEllipse (oCentre.x - oRadius, oCentre.y - oRadius, oRadius * 2.0f, oRadius * 2.0f, 2.2f);
 
-    g.setColour (cyan.withAlpha (powerOn ? 0.45f + 0.5f * pulse : 0.35f));
+    juce::ColourGradient rim (cyan.withAlpha (powerOn ? 1.0f : 0.35f),
+                              oCentre.x - oRadius * 0.6f, oCentre.y - oRadius * 0.7f,
+                              cyan.withAlpha (powerOn ? 0.45f : 0.20f),
+                              oCentre.x + oRadius * 0.7f, oCentre.y + oRadius * 0.8f, false);
+    g.setGradientFill (rim);
     g.drawEllipse (oCentre.x - oRadius, oCentre.y - oRadius, oRadius * 2.0f, oRadius * 2.0f,
-                   juce::jmax (2.0f, oRadius * 0.16f));
-    g.setColour (juce::Colours::white.withAlpha (powerOn ? 0.9f : 0.18f));
-    g.drawEllipse (oCentre.x - oRadius * 0.55f, oCentre.y - oRadius * 0.55f,
-                   oRadius * 1.1f, oRadius * 1.1f, 1.2f);
-    g.setColour (juce::Colours::white.withAlpha (powerOn ? 1.0f : 0.22f));
-    g.fillEllipse (oCentre.x - oRadius * 0.14f, oCentre.y - oRadius * 0.14f,
-                   oRadius * 0.28f, oRadius * 0.28f);
-
-    // Glass reflection.
-    g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.22f * (powerOn ? 1.0f : 0.3f)),
-                                             oCentre.x, oCentre.y - oRadius,
-                                             juce::Colours::transparentWhite,
-                                             oCentre.x, oCentre.y, false));
-    g.fillEllipse (oCentre.x - oRadius * 0.78f, oCentre.y - oRadius * 0.85f,
-                   oRadius * 1.5f, oRadius * 0.75f);
-
+                   juce::jmax (2.0f, oRadius * 0.17f) * (powerOn ? 1.0f : 0.6f));
+    g.setColour (juce::Colours::white.withAlpha (powerOn ? 0.85f * (0.7f + 0.3f * pulse) : 0.20f));
+    g.drawEllipse (oCentre.x - oRadius * 0.82f, oCentre.y - oRadius * 0.82f,
+                    oRadius * 1.64f, oRadius * 1.64f, 1.0f);
     x += oSize + gap;
     g.setFont (logo);
     g.setColour (ui::text.withAlpha (textAlpha));
