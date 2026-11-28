@@ -464,12 +464,13 @@ void SonolumiClipperAudioProcessorEditor::resized()
             bandArea.removeFromLeft (gap);
     }
 
-    // Bottom control row aligned exactly with the LINK button row.
-    auto bottom = juce::Rectangle<int> (centre.getX(), linkButton.getY(), centre.getWidth(), S (44));
+    // Controls sit on the LINK row; knobs occupy the taller space above it.
+    const int linkY = linkButton.getY();
+    auto bottom = juce::Rectangle<int> (centre.getX(), linkY - S (58), centre.getWidth(), S (86));
 
-    // 4-BAND toggle: same compact size as the LINK button.
+    // 4-BAND toggle: same compact size as the LINK button, on its row.
     auto bandSlot = bottom.removeFromLeft (S (92));
-    bandButton.setBounds (bandSlot.withHeight (S (28)).reduced (S (8), 0));
+    bandButton.setBounds (bandSlot.withY (linkY).withHeight (S (28)).reduced (S (8), 0));
 
     // Oversample / Mix / Saturation centred between the spectrum's left edge and the CEILING knob.
     const int groupW = S (110) + S (10) + S (200) + S (10) + S (160);
@@ -479,19 +480,19 @@ void SonolumiClipperAudioProcessorEditor::resized()
     const int span = juce::jmax (groupW, rightEdge - leftEdge);
     auto group = juce::Rectangle<int> (leftEdge + (span - groupW) / 2, bottom.getY(), groupW, bottom.getHeight());
     auto osArea = group.removeFromLeft (S (110));
-    oversamplingBox.setBounds (osArea.removeFromTop (S (30)).reduced (0, S (1)));
-    oversamplingLabel.setBounds (osArea.removeFromTop (S (14)));
+    oversamplingBox.setBounds (osArea.withY (linkY).withHeight (S (28)).reduced (0, S (1)));
+    oversamplingLabel.setBounds (osArea.withY (linkY - S (14)).withHeight (S (14)));
     group.removeFromLeft (S (10));
     auto mixArea = group.removeFromLeft (S (200));
-    mixSlider.setBounds (mixArea.removeFromTop (S (30)));
-    mixLabel.setBounds (mixArea.removeFromTop (S (14)));
+    mixSlider.setBounds (mixArea.withY (linkY).withHeight (S (28)));
+    mixLabel.setBounds (mixArea.withY (linkY - S (14)).withHeight (S (14)));
     group.removeFromLeft (S (10));
     auto modeArea = group.removeFromLeft (S (160));
-    modeBox.setBounds (modeArea.removeFromTop (S (30)).reduced (0, S (1)));
-    modeLabel.setBounds (modeArea.removeFromTop (S (14)));
+    modeBox.setBounds (modeArea.withY (linkY).withHeight (S (28)).reduced (0, S (1)));
+    modeLabel.setBounds (modeArea.withY (linkY - S (14)).withHeight (S (14)));
 
     // CEILING / SHAPE / STEREO centred under BAND 4.
-    auto knobStrip = juce::Rectangle<int> (band4Centre - S (125), bottom.getY(), S (250), bottom.getHeight());
+    auto knobStrip = juce::Rectangle<int> (band4Centre - S (125), bottom.getY(), S (250), S (72));
     auto mini = knobStrip.removeFromLeft (S (76));
     ceilingLabel.setBounds (mini.removeFromBottom (S (14)));
     ceilingKnob.setBounds (mini);
