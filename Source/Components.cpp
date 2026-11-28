@@ -1132,6 +1132,8 @@ BandStrip::BandStrip (SonolumiClipperAudioProcessor& p, int bandIndex)
     soloButton.setTooltip ("Solo this band");
     muteButton.setColour (juce::TextButton::buttonOnColourId, ui::cyan);
     soloButton.setColour (juce::TextButton::buttonOnColourId, ui::orange);
+    lastMbOn = rawValue (processor, params::multiband) > 0.5f;
+    gainSlider.setColour (juce::Slider::trackColourId, lastMbOn ? ui::cyan : ui::muted.withAlpha (0.25f));
     muteButton.setVisible (false);
     soloButton.setVisible (false);
 
@@ -1178,8 +1180,13 @@ void BandStrip::timerCallback()
     const bool isMute = rawValue (processor, muteId) > 0.5f;
     // Own the active state here only: the editor used to set it from a second
     // timer at a different rate, which made the band frames flicker.
-    active = rawValue (processor, params::multiband) > 0.5f;
-    soloButton.setColour (juce::TextButton::buttonOnColourId, ui::orange);
+    const bool mbOn = rawValue (processor, params::multiband) > 0.5f;
+    if (mbOn != lastMbOn)
+    {
+        lastMbOn = mbOn;
+        gainSlider.setColour (juce::Slider::trackColourId, mbOn ? ui::cyan : ui::muted.withAlpha (0.25f));
+    }
+    active = mbOn;
 
     // Real per-band metering, smoothed like the input/output LED meters.
     const auto& engine = processor.getEngine();
@@ -1285,7 +1292,6 @@ void BandStrip::paint (juce::Graphics& g)
         g.setColour (ui::orange.withAlpha (0.90f)); g.fillRect (grBar);
     }
 
-    gainSlider.setColour (juce::Slider::trackColourId, mbOn ? ui::cyan : ui::muted.withAlpha (0.25f));
 }
 
 void BandStrip::resized()

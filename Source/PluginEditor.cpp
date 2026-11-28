@@ -302,11 +302,17 @@ void SonolumiClipperAudioProcessorEditor::timerCallback()
     bool powerOn = true;
     if (auto* power = processor.apvts.getRawParameterValue (params::power))
         powerOn = power->load() > 0.5f;
-    logo.setPowerState (powerOn);
-    powerDimmer.setVisible (! powerOn);
+    if (powerOn != lastPowerOn)
+    {
+        lastPowerOn = powerOn;
+        logo.setPowerState (powerOn);
+        powerDimmer.setVisible (! powerOn);
+        repaint();
+    }
 
-    abButton.setButtonText (processor.isB() ? "B" : "A/B");
-    repaint();
+    const auto abText = processor.isB() ? "B" : "A/B";
+    if (abButton.getButtonText() != abText)
+        abButton.setButtonText (abText);
 }
 
 void SonolumiClipperAudioProcessorEditor::paint (juce::Graphics& g)
@@ -409,7 +415,8 @@ void SonolumiClipperAudioProcessorEditor::resized()
 
     auto header = getLocalBounds().removeFromTop (S (70)).reduced (S (10), S (7));
     const int plaqueW = S (180);
-    swedenBadge.setBounds (header.removeFromLeft (plaqueW));
+    const auto plaqueBounds = header.removeFromLeft (plaqueW);
+    swedenBadge.setBounds (plaqueBounds);
     tagline.setBounds (header.removeFromRight (plaqueW));
 
     // Symmetrical header: equal margins for the preset group (left) and mode buttons (right).
@@ -434,7 +441,8 @@ void SonolumiClipperAudioProcessorEditor::resized()
     // Logo plaque matches the combined width of the two side placquettes and is
     // centred between the preset and mode groups.
     logo.setBounds (juce::Rectangle<int> (bar.getCentreX() - plaqueW,
-                                          bar.getY(), plaqueW * 2, bar.getHeight()));
+                                          plaqueBounds.getY(), plaqueW * 2,
+                                          plaqueBounds.getHeight()));
 
     auto area = getLocalBounds();
     area.removeFromTop (S (74));
@@ -502,8 +510,6 @@ void SonolumiClipperAudioProcessorEditor::resized()
     const int switchY = linkButton.getY();
     bandButton.setBounds (juce::Rectangle<int> (centre.getX() + stripWidth - S (100),
                                                 switchY, S (100), S (28)));
-    modeBox.setBounds (juce::Rectangle<int> (centre.getRight() - S (180),
-                                             switchY, S (180), S (28)));
     oversamplingBox.setBounds (juce::Rectangle<int> (0, 0, 0, 0));
 
     // Five centre knobs, MIX in the middle and larger than the others.
@@ -521,8 +527,12 @@ void SonolumiClipperAudioProcessorEditor::resized()
     putKnob (x, kW, S (96), oversamplingLabel, oversamplingSlider);           x += kW + kGap;
     putKnob (x, kW, S (96), ceilingLabel, ceilingSlider);                     x += kW + kGap;
     putKnob (x, kMixW, S (110), mixLabel, mixSlider);                         x += kMixW + kGap;
+    putKnob (x, kW, S (96), stereoLabel, stereoSlider);                       x += kW + kGap;
     putKnob (x, kW, S (96), shapeLabel, shapeSlider);                         x += kW + kGap;
-    putKnob (x, kW, S (96), stereoLabel, stereoSlider);
+
+    // SATURATION sits immediately to the right of the SHAPE knob.
+    modeBox.setBounds (juce::Rectangle<int> (x + kGap, cy + (knobRowH - S (30)) / 2,
+                                             S (180), S (30)));
     const auto screwSize = S (14);
     const std::array<juce::Point<int>, 8> screwPositions {
         juce::Point<int> { S (10), S (10) }, { getWidth() - S (24), S (10) },

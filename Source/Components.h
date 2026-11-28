@@ -219,6 +219,7 @@ private:
     float levelDb = -72.0f;
     float peakHoldDb = -72.0f;
     float grDb = 0.0f;
+    bool lastMbOn = false;
 };
 
 } // namespace sonolumi

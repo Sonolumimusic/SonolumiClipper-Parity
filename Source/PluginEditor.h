@@ -76,6 +76,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bandAttachment;
 
     bool updatingPreset = false;
+    bool lastPowerOn = true;
     float uiScale = 1.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SonolumiClipperAudioProcessorEditor)
