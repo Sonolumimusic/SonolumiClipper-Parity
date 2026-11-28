@@ -143,7 +143,16 @@ private:
     int draggingCrossover = -1;
     int hoverCrossover = -1;
     std::array<juce::Rectangle<float>, 8> bandChipRects {};
-    std::array<float, 512> heldClipY {};
+
+    // Scrolling output-scope history (peak envelope per column).
+    static constexpr int scopeColumns = 480;
+    static constexpr int scopeSampleCount = 65536;
+    std::array<float, scopeSampleCount> scopeScratch {};
+    std::array<float, scopeColumns> scopePeakTop {};
+    std::array<float, scopeColumns> scopePeakBottom {};
+    std::array<float, scopeColumns> heldClipTop {};
+    std::array<float, scopeColumns> heldClipBottom {};
+    double lastScopeTimeMs = 0.0;
     float lastClipThreshold = -999.0f;
 };
 

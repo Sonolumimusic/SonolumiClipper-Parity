@@ -78,7 +78,7 @@ private:
     bool linkOutputChanged = false;
     float linkTrimDb = 0.0f;
 
-    static constexpr int scopeSize = 4096;
+    static constexpr int scopeSize = 65536;   // ~1.4 s at 48 kHz for a smooth scrolling scope
     std::array<float, scopeSize> scopeBuffer {};
     std::array<float, scopeSize> inputScopeBuffer {};
     std::atomic<int> scopeWrite { 0 };

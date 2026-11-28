@@ -874,93 +874,193 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     area = area.reduced (2.0f);
     g.setColour (juce::Colours::black.withAlpha (0.55f));
     g.fillRoundedRectangle (area.translated (0.0f, 2.0f).expanded (0.5f), 5.0f);
-    juce::ColourGradient frame (ui::metalLight, area.getX(), area.getY(), ui::panelDark, area.getX(), area.getBottom(), false);
+    juce::ColourGradient frame (ui::metalLight, area.getX(), area.getY(),
+                                ui::panelDark, area.getX(), area.getBottom(), false);
     g.setGradientFill (frame); g.fillRoundedRectangle (area, 5.0f);
     g.setColour (ui::cyanDim.withAlpha (0.45f)); g.drawRoundedRectangle (area, 5.0f, 1.2f);
     g.setColour (ui::panelDark); g.fillRoundedRectangle (area.reduced (3.0f), 3.0f);
 
     auto inner = area.reduced (9.0f, 6.0f);
     auto title = inner.removeFromTop (14.0f);
-    g.setFont (SonolumiLookAndFeel::monoFont (10.5f)); g.setColour (ui::text);
-    g.drawText ("WAVEFORM", title.removeFromLeft (110.0f), juce::Justification::centredLeft, false);
+    g.setFont (SonolumiLookAndFeel::monoFont (10.5f));
+    g.setColour (ui::text);
+    g.drawText ("OUTPUT WAVEFORM", title.removeFromLeft (160.0f), juce::Justification::centredLeft, false);
     g.setColour (ui::purple); g.drawText ("CLIP / HOLD", title, juce::Justification::centredRight, false);
     const auto plot = inner.reduced (1.0f);
-    g.setColour (ui::text.withAlpha (0.08f)); g.drawLine (plot.getX(), plot.getCentreY(), plot.getRight(), plot.getCentreY(), 1.0f);
+    if (plot.getWidth() < 8.0f || plot.getHeight() < 8.0f)
+        return;
 
-    std::array<float, 2048> samples {};
-    processor.getScopeSamples (samples.data(), (int) samples.size(), SonolumiClipperAudioProcessor::ScopeSource::input);
-    int startIdx = 0;
-    const auto searchEnd = (int) samples.size() - (int) plot.getWidth();
-    for (int i = 1; i < searchEnd; ++i)
-        if (samples[(size_t) i - 1] <= 0.0f && samples[(size_t) i] > 0.0f) { startIdx = i; break; }
-
-    const auto span = juce::jmax (64, (int) plot.getWidth());
-    const float thresh = juce::Decibels::decibelsToGain (rawValue (processor, params::ceiling));
-    if (std::abs (thresh - lastClipThreshold) > 1.0e-4f) { heldClipY.fill (-100000.0f); lastClipThreshold = thresh; }
-    const float yRange = 1.25f, topY = plot.getY() + 2.0f, botY = plot.getBottom() - 2.0f;
-    auto yOf = [&] (float v) { return juce::jmap (juce::jlimit (-yRange, yRange, v), -yRange, yRange, botY, topY); };
-
-    juce::Path wave, waveNormal, liveRed, holdRed;
-    bool started = false, normalStarted = false, liveStarted = false; float peak = 0.0f;
-    for (int i = 0; i < span; ++i)
+    // Time grid and the ceiling threshold.
+    g.setColour (ui::text.withAlpha (0.055f));
+    for (int i = 1; i < 8; ++i)
     {
-        const auto index = juce::jlimit (0, (int) samples.size() - 1, (int) samples.size() - 1 - i);
-        const auto x = plot.getRight() - (float) i / (float) span * plot.getWidth();  // newest (right) -> oldest (left)
-        const float v = samples[(size_t) index] * 1.1f;
-        const auto y = yOf (v);
-        peak = juce::jmax (peak, std::abs (samples[(size_t) index]));
-        if (! started) { wave.startNewSubPath (x, y); started = true; } else wave.lineTo (x, y);
-        const bool clipped = (v > thresh) || (v < -thresh);
-        if (! clipped) { if (! normalStarted) { waveNormal.startNewSubPath (x, y); normalStarted = true; } else waveNormal.lineTo (x, y); }
-        else normalStarted = false;
-        if (clipped)
+        const auto x = plot.getX() + plot.getWidth() * (float) i / 8.0f;
+        g.drawLine (x, plot.getY(), x, plot.getBottom(), 0.7f);
+    }
+    for (int i = 1; i < 4; ++i)
+    {
+        const auto y = plot.getY() + plot.getHeight() * (float) i / 4.0f;
+        g.drawLine (plot.getX(), y, plot.getRight(), y, 0.7f);
+    }
+
+    const float thresh = juce::jmax (0.001f,
+        juce::Decibels::decibelsToGain (rawValue (processor, params::ceiling)));
+    if (std::abs (thresh - lastClipThreshold) > 1.0e-4f)
+    {
+        heldClipTop.fill (0.0f); heldClipBottom.fill (0.0f);
+        lastClipThreshold = thresh;
+    }
+
+    // Output scope: post all effects, so the display mirrors what leaves the plug-in.
+    const int samplesPerCol = juce::jmax (1, scopeSampleCount / scopeColumns);
+    processor.getScopeSamples (scopeScratch.data(), scopeSampleCount,
+                               SonolumiClipperAudioProcessor::ScopeSource::output);
+
+    std::array<float, scopeColumns> tops {}, bottoms {};
+    for (int col = 0; col < scopeColumns; ++col)
+    {
+        const int from = col * samplesPerCol;
+        const int to = juce::jmin (scopeSampleCount, from + samplesPerCol);
+        float hi = 0.0f, lo = 0.0f;
+        for (int i = from; i < to; ++i)
         {
-            const int bin = juce::jlimit (0, 511, i * 512 / span);
-            heldClipY[(size_t) bin] = y;
-            if (! liveStarted) { liveRed.startNewSubPath (x, y); liveStarted = true; } else liveRed.lineTo (x, y);
+            const float v = scopeScratch[(size_t) i];
+            hi = juce::jmax (hi, v);
+            lo = juce::jmin (lo, v);
         }
-        else liveStarted = false;
+        tops[(size_t) col] = hi;
+        bottoms[(size_t) col] = lo;
     }
 
-    bool holdStarted = false;
-    for (int bin = 0; bin < 512; ++bin)
+    // Gently round the envelope so it reads as a smooth wave, not a picket fence.
+    for (int pass = 0; pass < 2; ++pass)
     {
-        const float hy = heldClipY[(size_t) bin];
-        if (hy <= -90000.0f) continue;
-        const auto x = plot.getRight() - (float) bin / 511.0f * plot.getWidth();
-        if (! holdStarted) { holdRed.startNewSubPath (x, hy); holdStarted = true; } else holdRed.lineTo (x, hy);
+        auto prevT = tops; auto prevB = bottoms;
+        for (int col = 1; col < scopeColumns - 1; ++col)
+        {
+            tops[(size_t) col] = 0.25f * prevT[(size_t) (col - 1)]
+                                + 0.50f * prevT[(size_t) col]
+                                + 0.25f * prevT[(size_t) (col + 1)];
+            bottoms[(size_t) col] = 0.25f * prevB[(size_t) (col - 1)]
+                                    + 0.50f * prevB[(size_t) col]
+                                    + 0.25f * prevB[(size_t) (col + 1)];
+        }
     }
 
-    const float yT = yOf (thresh), yB = yOf (-thresh);
-    g.setColour (ui::red.withAlpha (0.60f));
-    g.drawLine (plot.getX(), yT, plot.getRight(), yT, 1.2f);
-    g.drawLine (plot.getX(), yB, plot.getRight(), yB, 1.2f);
+    // Scroll the held peaks with the waveform, then decay them.
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+    const double dt = lastScopeTimeMs > 0.0 ? (nowMs - lastScopeTimeMs) * 0.001 : 0.0;
+    lastScopeTimeMs = nowMs;
+    const int shift = juce::jlimit (0, scopeColumns - 1,
+        (int) std::lround (dt * juce::jmax (1.0, processor.getSampleRate()) / (double) samplesPerCol));
+    if (shift > 0)
+    {
+        for (int col = 0; col < scopeColumns - shift; ++col)
+        {
+            heldClipTop[(size_t) col] = heldClipTop[(size_t) (col + shift)];
+            heldClipBottom[(size_t) col] = heldClipBottom[(size_t) (col + shift)];
+        }
+        for (int col = scopeColumns - shift; col < scopeColumns; ++col)
+        {
+            heldClipTop[(size_t) col] = 0.0f;
+            heldClipBottom[(size_t) col] = 0.0f;
+        }
+    }
+    for (int col = 0; col < scopeColumns; ++col)
+    {
+        heldClipTop[(size_t) col] = juce::jmax (tops[(size_t) col] - 0.004f,
+                                               heldClipTop[(size_t) col] - 0.0025f);
+        heldClipBottom[(size_t) col] = juce::jmin (bottoms[(size_t) col] + 0.004f,
+                                                  heldClipBottom[(size_t) col] + 0.0025f);
+    }
 
-    const float lum = juce::jlimit (0.0f, 1.0f, peak);
-    if (started)
+    const float yRange = 1.25f;
+    const auto yOf = [&] (float v)
     {
-        auto fill = wave; const float cy = plot.getCentreY();
-        fill.lineTo (plot.getX(), cy); fill.lineTo (plot.getRight(), cy); fill.closeSubPath();
-        juce::ColourGradient grad (ui::cyan.withAlpha (0.05f + 0.22f * lum), plot.getCentreX(), plot.getY(), ui::cyan.withAlpha (0.0f), plot.getCentreX(), cy, false);
-        g.setGradientFill (grad); g.fillPath (fill);
-    }
-    g.setColour (ui::purple.withAlpha (0.06f + 0.30f * lum));
-    g.strokePath (wave, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour (ui::cyan.withAlpha (0.18f + 0.45f * lum));
-    g.strokePath (waveNormal, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour (ui::cyan.withAlpha (0.55f + 0.45f * lum));
-    g.strokePath (waveNormal, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour (juce::Colours::white.withAlpha (0.25f + 0.55f * lum));
-    g.strokePath (waveNormal, juce::PathStrokeType (0.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    if (holdStarted)
+        return juce::jmap (juce::jlimit (-yRange, yRange, v), -yRange, yRange,
+                           plot.getBottom(), plot.getY());
+    };
+    const auto xAt = [&] (int col)
     {
-        g.setColour (ui::red.withAlpha (0.30f));
-        g.strokePath (holdRed, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour (ui::red.withAlpha (0.70f));
-        g.strokePath (holdRed, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        return plot.getX() + (float) col / (float) (scopeColumns - 1) * plot.getWidth();
+    };
+
+    g.setColour (ui::red.withAlpha (0.22f));
+    g.drawLine (plot.getX(), yOf (thresh), plot.getRight(), yOf (thresh), 1.0f);
+    g.drawLine (plot.getX(), yOf (-thresh), plot.getRight(), yOf (-thresh), 1.0f);
+
+    juce::Path top, bottom, body, clipTop, clipBottom, holdTop, holdBottom;
+    bool topStarted = false, bottomStarted = false, clipTStarted = false,
+         clipBStarted = false, holdTStarted = false, holdBStarted = false;
+
+    for (int col = 0; col < scopeColumns; ++col)
+    {
+        const auto x = xAt (col);
+        const auto yt = yOf (tops[(size_t) col]);
+        const auto yb = yOf (bottoms[(size_t) col]);
+        if (! topStarted) { top.startNewSubPath (x, yt); topStarted = true; } else top.lineTo (x, yt);
+        if (! bottomStarted) { bottom.startNewSubPath (x, yb); bottomStarted = true; } else bottom.lineTo (x, yb);
+
+        if (tops[(size_t) col] >= thresh * 0.995f)
+        {
+            if (! clipTStarted) { clipTop.startNewSubPath (x, yt); clipTStarted = true; } else clipTop.lineTo (x, yt);
+        }
+        else clipTStarted = false;
+
+        if (bottoms[(size_t) col] <= -thresh * 0.995f)
+        {
+            if (! clipBStarted) { clipBottom.startNewSubPath (x, yb); clipBStarted = true; } else clipBottom.lineTo (x, yb);
+        }
+        else clipBStarted = false;
+
+        if (heldClipTop[(size_t) col] >= thresh * 0.995f)
+        {
+            if (! holdTStarted) { holdTop.startNewSubPath (x, yOf (heldClipTop[(size_t) col])); holdTStarted = true; }
+            else holdTop.lineTo (x, yOf (heldClipTop[(size_t) col]));
+        }
+        else holdTStarted = false;
+
+        if (heldClipBottom[(size_t) col] <= -thresh * 0.995f)
+        {
+            if (! holdBStarted) { holdBottom.startNewSubPath (x, yOf (heldClipBottom[(size_t) col])); holdBStarted = true; }
+            else holdBottom.lineTo (x, yOf (heldClipBottom[(size_t) col]));
+        }
+        else holdBStarted = false;
     }
-    g.setColour (ui::red.withAlpha (1.0f));
-    g.strokePath (liveRed, juce::PathStrokeType (2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+    body = top;
+    for (int col = scopeColumns - 1; col >= 0; --col)
+        body.lineTo (xAt (col), yOf (bottoms[(size_t) col]));
+    body.closeSubPath();
+
+    // Teal glass body of the output wave.
+    juce::ColourGradient wave (ui::cyan.withAlpha (0.42f), 0.0f, plot.getY(),
+                               ui::cyanDim.withAlpha (0.10f), 0.0f, plot.getBottom(), false);
+    wave.addColour (0.5, ui::cyan.withAlpha (0.26f));
+    g.setGradientFill (wave);
+    g.fillPath (body);
+
+    g.setColour (ui::cyan.withAlpha (0.12f));
+    g.strokePath (top, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved));
+    g.strokePath (bottom, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved));
+    juce::ColourGradient edge (ui::cyan.withAlpha (0.85f), 0.0f, plot.getY(),
+                               ui::cyan.withAlpha (0.45f), 0.0f, plot.getBottom(), false);
+    g.setGradientFill (edge);
+    g.strokePath (top, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
+    g.strokePath (bottom, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
+
+    // Only the parts beyond the ceiling glow red - never the whole waveform.
+    const auto strokeClipped = [&] (juce::Path& path, float alpha)
+    {
+        g.setColour (ui::red.withAlpha (0.22f * alpha));
+        g.strokePath (path, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved));
+        g.setColour (ui::orange.withAlpha (0.80f * alpha));
+        g.strokePath (path, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved));
+    };
+    strokeClipped (holdTop, 0.55f);
+    strokeClipped (holdBottom, 0.55f);
+    strokeClipped (clipTop, 1.0f);
+    strokeClipped (clipBottom, 1.0f);
 }
 LedMeter::LedMeter (SonolumiClipperAudioProcessor& p, bool isInput)
     : processor (p), input (isInput)
