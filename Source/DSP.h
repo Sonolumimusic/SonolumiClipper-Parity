@@ -267,6 +267,8 @@ public:
         outputTruePeak.store (0.0f);
         for (auto& v : bandGainReduction)
             v.store (0.0f);
+        for (auto& v : bandPeaks)
+            v.store (0.0f);
         gainReduction.store (0.0f);
         lastLatency = -1;
     }
@@ -477,6 +479,11 @@ public:
         return juce::isPositiveAndBelow (band, maxBands)
             ? bandGainReduction[(size_t) band].load() : 0.0f;
     }
+    float getBandPeak (int band) const noexcept
+    {
+        return juce::isPositiveAndBelow (band, maxBands)
+            ? bandPeaks[(size_t) band].load() : 0.0f;
+    }
     float getIntegratedLufs() const noexcept { return lufs.getIntegrated(); }
     float getShortTermLufs() const noexcept { return lufs.getShortTerm(); }
     int getLatencySamples() const noexcept { return lastLatency; }
@@ -564,6 +571,7 @@ private:
                     ? juce::jmax (0.0f, 20.0f * std::log10 (bandInPeak / bandOutPeak))
                     : 0.0f;
                 bandGainReduction[(size_t) band].store (juce::jlimit (0.0f, 36.0f, bandGr));
+                bandPeaks[(size_t) band].store (bandOutPeak);
 
                 for (int c = 0; c < channels; ++c)
                 {
@@ -654,6 +662,7 @@ private:
     std::atomic<float> outputRms { 0.0f };
     std::atomic<float> outputTruePeak { 0.0f };
     std::array<std::atomic<float>, maxBands> bandGainReduction { };
+    std::array<std::atomic<float>, maxBands> bandPeaks { };
     std::array<std::atomic<float>, 2> inputPeaks { };
     std::array<std::atomic<float>, 2> outputPeaks { };
     std::atomic<float> gainReduction { 0.0f };

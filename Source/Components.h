@@ -202,6 +202,11 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gainAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> muteAttachment;
+
+    // Smoothed metering state (mirrors the input/output LED meters).
+    float levelDb = -72.0f;
+    float peakHoldDb = -72.0f;
+    float grDb = 0.0f;
 };
 
 } // namespace sonolumi

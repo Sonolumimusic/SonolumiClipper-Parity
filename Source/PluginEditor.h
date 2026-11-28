@@ -24,7 +24,6 @@ public:
 private:
     void timerCallback() override;
     void configureKnob (juce::Slider&, const juce::String& label);
-    void configureMiniKnob (juce::Slider&, const juce::String& label);
     void updatePresetBox();
     void updatePhaseButton();
 
@@ -41,7 +40,7 @@ private:
     StatsPanel inputStats;
     StatsPanel outputStats;
 
-    SonolumiSlider inputKnob, outputKnob, ceilingKnob, shapeKnob, stereoKnob, mixSlider;
+    SonolumiSlider inputKnob, outputKnob, ceilingSlider, shapeSlider, stereoSlider, mixSlider;
     juce::Label inputLabel, outputLabel, ceilingLabel, shapeLabel, stereoLabel, mixLabel;
     juce::Label modeLabel, oversamplingLabel;
     juce::Label crossoverHint;
@@ -55,7 +54,7 @@ private:
     juce::TextButton deltaButton { "DELTA" };
     juce::TextButton abButton { "A/B" };
     juce::TextButton linkButton { "LINK" };
-    juce::TextButton bandButton { "4-BAND" };
+    juce::TextButton bandButton { "EQ" };
 
     std::array<std::unique_ptr<BandStrip>, 4> bandStrips;
     std::array<std::unique_ptr<Screw>, 8> screws;

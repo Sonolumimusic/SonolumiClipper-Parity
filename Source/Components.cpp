@@ -1152,17 +1152,32 @@ void BandStrip::setBandActive (bool shouldBeActive)
 
 void BandStrip::timerCallback()
 {
+    // Solo / mute state — light the strip when a band is soloed or muted.
     bool isSolo = false;
+    int solo = 0;
     if (auto* raw = processor.apvts.getRawParameterValue (params::bandSolo))
     {
-        isSolo = (int) raw->load() == band + 1;
+        solo = (int) raw->load();
+        isSolo = solo == band + 1;
         soloButton.setToggleState (isSolo, juce::dontSendNotification);
     }
     const auto muteId = (juce::String ("bandMute") + juce::String (band + 1)).toRawUTF8();
     const bool isMute = rawValue (processor, muteId) > 0.5f;
     active = isSolo || isMute;
-
     soloButton.setColour (juce::TextButton::buttonOnColourId, ui::orange);
+
+    // Real per-band metering, smoothed like the input/output LED meters.
+    const auto& engine = processor.getEngine();
+    const bool audible = rawValue (processor, params::multiband) > 0.5f
+                         && !isMute && (solo == 0 || isSolo);
+    const auto peak = audible ? engine.getBandPeak (band) : 0.0f;
+    const auto db = juce::Decibels::gainToDecibels (peak, -72.0f);
+
+    levelDb = db > levelDb ? db : juce::jmax (-72.0f, levelDb - 1.2f);
+    peakHoldDb = juce::jmax (db, peakHoldDb - 0.35f);
+    const auto rawGr = audible ? engine.getBandGainReduction (band) : 0.0f;
+    grDb = rawGr > grDb ? rawGr : juce::jmax (0.0f, grDb - 0.25f);
+
     repaint();
 }
 
@@ -1170,58 +1185,102 @@ void BandStrip::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
     const bool mbOn = rawValue (processor, params::multiband) > 0.5f;
-    const float dim = mbOn ? 1.0f : 0.0f;
-    gainSlider.setColour (juce::Slider::trackColourId, mbOn ? ui::cyan : ui::muted.withAlpha (0.25f));
-    g.setColour (ui::panelDark.withAlpha (0.72f));
-    g.fillRoundedRectangle (r, 5.0f);
-    if (active) { g.setColour (ui::cyan.withAlpha (0.35f)); g.fillRoundedRectangle (r.expanded (1.0f), 6.0f); }
-    g.setColour (active ? ui::cyan.withAlpha (0.95f) : ui::muted.withAlpha (0.2f));
-    g.drawRoundedRectangle (r, 5.0f, active ? 2.0f : 1.0f);
 
-    auto title = r.reduced (7.0f).removeFromTop (14.0f);
+    // Channel-strip enclosure.
+    juce::ColourGradient panel (ui::panelLight.withAlpha (0.30f), r.getX(), r.getY(),
+                                ui::panelDark.withAlpha (0.85f), r.getX(), r.getBottom(), false);
+    g.setGradientFill (panel);
+    g.fillRoundedRectangle (r, 6.0f);
+    if (active) { g.setColour (ui::cyan.withAlpha (0.30f)); g.fillRoundedRectangle (r.expanded (1.0f), 7.0f); }
+    g.setColour (active ? ui::cyan.withAlpha (0.95f) : ui::muted.withAlpha (0.25f));
+    g.drawRoundedRectangle (r, 6.0f, active ? 2.0f : 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.04f));
+    g.drawRoundedRectangle (r.reduced (1.5f), 5.0f, 0.8f);
+
+    auto inner = r.reduced (8.0f, 6.0f);
+
+    // Header: BAND label + gain value.
+    auto header = inner.removeFromTop (18.0f);
     g.setFont (SonolumiLookAndFeel::monoFont (11.0f));
-    g.setColour (ui::cyan.withAlpha (0.9f));
-    g.drawText ("BAND " + juce::String (band + 1), title.removeFromLeft (48.0f),
+    g.setColour (ui::cyan.withAlpha (mbOn ? 0.95f : 0.5f));
+    g.drawText ("BAND " + juce::String (band + 1),
+                header.removeFromLeft (header.getWidth() * 0.48f),
                 juce::Justification::centredLeft, false);
-
-    const auto x1 = rawValue (processor, params::crossover1);
-    const auto x2 = rawValue (processor, params::crossover2);
-    const auto x3 = rawValue (processor, params::crossover3);
-    const auto low = band == 0 ? 20.0f : (band == 1 ? x1 : (band == 2 ? x2 : x3));
-    const auto high = band == 0 ? x1 : (band == 1 ? x2 : (band == 2 ? x3 : 20000.0f));
     const auto gainId = juce::String ("bandGain") + juce::String (band + 1);
     const auto gain = rawValue (processor, gainId.toRawUTF8());
-    // One-line meter: cyan shows band volume/gain, orange shows gain reduction.
-    const auto gr = juce::jlimit (0.0f, 12.0f, processor.getEngine().getBandGainReduction (band));
-    auto meterRow = r.reduced (7.0f).removeFromBottom (12.0f);
-    meterRow.removeFromRight (52.0f);
-    g.setColour (ui::background.withAlpha (0.95f)); g.fillRoundedRectangle (meterRow, 2.0f);
-    g.setColour (ui::muted.withAlpha (0.25f)); g.drawRoundedRectangle (meterRow, 2.0f, 0.8f);
-    const float vol = juce::jlimit (0.0f, 1.0f, (gain + 12.0f) / 24.0f);
-    auto v = meterRow.withWidth (meterRow.getWidth() * vol);
-    g.setColour (ui::cyan.withAlpha (mbOn ? 0.9f : 0.35f)); g.fillRoundedRectangle (v, 2.0f);
-    if (mbOn && gr > 0.01f)
+    g.setColour (ui::orange.withAlpha (mbOn ? 0.95f : 0.5f));
+    g.drawText (juce::String (gain, 1) + " dB", header,
+                juce::Justification::centredRight, false);
+
+    // Components reserved by resized(): mode box, gap, gain slider, gap.
+    inner.removeFromTop (22.0f + 10.0f + 30.0f + 8.0f);
+
+    // Readout row: live level and gain reduction.
+    auto readout = inner.removeFromTop (14.0f);
+    g.setFont (SonolumiLookAndFeel::monoFont (10.5f));
+    g.setColour (ui::cyan.withAlpha (mbOn ? 0.95f : 0.4f));
+    g.drawText ("LVL " + (levelDb <= -60.0f ? juce::String ("-inf") : juce::String (levelDb, 1)),
+                readout.removeFromLeft (readout.getWidth() * 0.55f),
+                juce::Justification::centredLeft, false);
+    g.setColour (ui::orange.withAlpha (mbOn ? 0.95f : 0.4f));
+    g.drawText ("GR " + juce::String (grDb, 1), readout,
+                juce::Justification::centredRight, false);
+
+    inner.removeFromTop (2.0f);
+    auto meter = inner.removeFromTop (18.0f);
+
+    // One-line LED-style meter: cyan→green→orange→red by band level,
+    // with a peak-hold marker and an orange gain-reduction bar beneath it.
+    g.setColour (ui::background.withAlpha (0.95f)); g.fillRoundedRectangle (meter, 3.0f);
+    g.setColour (ui::muted.withAlpha (0.28f)); g.drawRoundedRectangle (meter, 3.0f, 0.8f);
+
+    const auto t = juce::jlimit (0.0f, 1.0f, (levelDb + 60.0f) / 60.0f);
+    if (t > 0.002f)
     {
-        auto g2 = meterRow.withWidth (meterRow.getWidth() * gr / 12.0f);
-        g.setColour (ui::orange.withAlpha (0.95f)); g.fillRoundedRectangle (g2, 2.0f);
+        auto fill = meter.withWidth (meter.getWidth() * t).reduced (1.0f, 1.0f);
+        juce::ColourGradient grad (ui::cyan, fill.getX(), 0.0f,
+                                   ui::red, fill.getRight(), 0.0f, false);
+        grad.addColour (0.35, ui::green);
+        grad.addColour (0.70, ui::orange);
+        g.setGradientFill (grad);
+        g.fillRoundedRectangle (fill, 2.0f);
     }
-    g.setFont (SonolumiLookAndFeel::monoFont (13.0f));
-    g.setColour (ui::orange.withAlpha (0.85f * dim));
-    auto valueRow = r.reduced (7.0f).removeFromBottom (12.0f);
-    valueRow.removeFromLeft (juce::jmax (0.0f, valueRow.getWidth() - 52.0f));
-    g.drawText (juce::String (gain, 1) + " dB", valueRow, juce::Justification::centredRight, false);
+
+    // LED segment grooves.
+    g.setColour (juce::Colours::black.withAlpha (0.28f));
+    for (float x = meter.getX() + 5.0f; x < meter.getRight() - 1.0f; x += 6.0f)
+        g.drawVerticalLine (juce::roundToInt (x), juce::roundToInt (meter.getY() + 1.0f),
+                            juce::roundToInt (meter.getBottom() - 1.0f));
+
+    // Peak hold.
+    const auto pt = juce::jlimit (0.0f, 1.0f, (peakHoldDb + 60.0f) / 60.0f);
+    if (pt > 0.01f)
+    {
+        const auto px = meter.getX() + meter.getWidth() * pt;
+        g.setColour (ui::orange.withAlpha (0.30f)); g.fillRect (px - 2.0f, meter.getY(), 4.0f, meter.getHeight());
+        g.setColour (ui::orange); g.fillRect (px - 1.0f, meter.getY(), 2.0f, meter.getHeight());
+    }
+
+    // Gain reduction as a thin orange bar along the base of the same meter.
+    const auto gt = juce::jlimit (0.0f, 1.0f, grDb / 24.0f);
+    if (gt > 0.01f)
+    {
+        auto grBar = meter.withLeft (meter.getRight() - meter.getWidth() * gt)
+                          .withY (meter.getBottom() - 4.0f).withHeight (3.0f);
+        g.setColour (ui::orange.withAlpha (0.90f)); g.fillRect (grBar);
+    }
+
+    gainSlider.setColour (juce::Slider::trackColourId, mbOn ? ui::cyan : ui::muted.withAlpha (0.25f));
 }
 
 void BandStrip::resized()
 {
-    auto r = getLocalBounds().reduced (6);
-    r.removeFromTop (20);
-    modeBox.setBounds (r.removeFromTop (20));
-    r.removeFromTop (6);
-    gainSlider.setBounds (r.removeFromTop (20));
-    r.removeFromTop (4);
-
-    // S/M buttons live in the spectrum analyzer above.
+    auto r = getLocalBounds().reduced (8, 6);
+    r.removeFromTop (18);                 // BAND header (drawn in paint)
+    modeBox.setBounds (r.removeFromTop (22));
+    r.removeFromTop (10);                  // breathing room under the saturation menu
+    gainSlider.setBounds (r.removeFromTop (30));
+    // Remaining space is the readout + one-line level/GR meter (drawn in paint).
 }
 
 

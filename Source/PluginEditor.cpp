@@ -39,9 +39,9 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
 
     addAndMakeVisible (inputKnob);
     addAndMakeVisible (outputKnob);
-    addAndMakeVisible (ceilingKnob);
-    addAndMakeVisible (shapeKnob);
-    addAndMakeVisible (stereoKnob);
+    addAndMakeVisible (ceilingSlider);
+    addAndMakeVisible (shapeSlider);
+    addAndMakeVisible (stereoSlider);
     addAndMakeVisible (mixSlider);
 
     for (auto* label : { &inputLabel, &outputLabel, &ceilingLabel, &shapeLabel,
@@ -61,6 +61,9 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     mixLabel.setText ("MIX", juce::dontSendNotification);
     modeLabel.setText ("SATURATION", juce::dontSendNotification);
     oversamplingLabel.setText ("OVERSAMPLE", juce::dontSendNotification);
+    // The two menus are self-explanatory; their captions would only crowd the row.
+    modeLabel.setVisible (false);
+    oversamplingLabel.setVisible (false);
 
     crossoverHint.setText ("",
                            juce::dontSendNotification);
@@ -72,15 +75,14 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
 
     configureKnob (inputKnob, "Input gain");
     configureKnob (outputKnob, "Output gain");
-    configureMiniKnob (ceilingKnob, "Clip ceiling");
-    configureMiniKnob (shapeKnob, "Softness / shape");
-    configureMiniKnob (stereoKnob, "Mid/side width");
-    ceilingKnob.setColour (juce::Slider::rotarySliderFillColourId, ui::orange);
-    shapeKnob.setColour (juce::Slider::rotarySliderFillColourId, ui::cyan);
-    stereoKnob.setColour (juce::Slider::rotarySliderFillColourId, ui::purple);
+    configureKnob (ceilingSlider, "Clip ceiling");
+    configureKnob (shapeSlider, "Softness / shape");
+    configureKnob (stereoSlider, "Mid/side width");
+    ceilingSlider.setColour (juce::Slider::rotarySliderFillColourId, ui::orange);
+    shapeSlider.setColour (juce::Slider::rotarySliderFillColourId, ui::cyan);
+    stereoSlider.setColour (juce::Slider::rotarySliderFillColourId, ui::purple);
 
-    mixSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    mixSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 14);
+    configureKnob (mixSlider, "Dry / wet mix");
     mixSlider.setRange (0.0, 100.0, 0.01);
     mixSlider.setDoubleClickReturnValue (true, 100.0);
     mixSlider.setNumDecimalPlacesToDisplay (0);
@@ -170,7 +172,7 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
 
     addAndMakeVisible (bandButton);
     bandButton.setClickingTogglesState (true);
-    bandButton.setTooltip ("Enable four-band clipping");
+    bandButton.setTooltip ("Enable four-band EQ clipping");
 
     addAndMakeVisible (modeBox);
     modeBox.addItemList (getClipModeNames(), 1);
@@ -196,15 +198,17 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
         const auto* displayInfo = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
         const auto workArea = displayInfo != nullptr ? displayInfo->userBounds.toNearestInt()
                                                      : juce::Rectangle<int> (0, 0, 1280, 800);
+        // Work-area bounds are physical pixels; component sizes are logical points.
+        const auto dpi = displayInfo != nullptr ? (float) displayInfo->scale : 1.0f;
         const auto fit = juce::jmin (1.0f,
-                                     (float) workArea.getWidth() * 0.94f / 1280.0f,
-                                     (float) workArea.getHeight() * 0.82f / 820.0f);
+                                     (float) workArea.getWidth() * 0.94f / (1280.0f * dpi),
+                                     (float) workArea.getHeight() * 0.82f / (820.0f * dpi));
         const auto scale = juce::jlimit (0.5f, 1.0f, fit);
         setSize (juce::roundToInt (1280.0f * scale), juce::roundToInt (820.0f * scale));
     }
 
     setResizable (true, true);
-    setResizeLimits (900, 577, 1920, 1230);
+    setResizeLimits (760, 490, 1920, 1230);
 
     if (auto* boundsConstrainer = getConstrainer())
         boundsConstrainer->setFixedAspectRatio (1280.0 / 820.0);
@@ -214,11 +218,11 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     outputAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
         processor.apvts, params::output, outputKnob);
     ceilingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        processor.apvts, params::ceiling, ceilingKnob);
+        processor.apvts, params::ceiling, ceilingSlider);
     shapeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        processor.apvts, params::shape, shapeKnob);
+        processor.apvts, params::shape, shapeSlider);
     stereoAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        processor.apvts, params::stereo, stereoKnob);
+        processor.apvts, params::stereo, stereoSlider);
     mixAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
         processor.apvts, params::mix, mixSlider);
     modeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
@@ -251,12 +255,6 @@ void SonolumiClipperAudioProcessorEditor::configureKnob (juce::Slider& slider, c
                                 juce::MathConstants<float>::pi * 2.75f, true);
     slider.setTooltip (tooltip);
     slider.setDoubleClickReturnValue (true, 0.0);
-    slider.setColour (juce::Slider::rotarySliderFillColourId, ui::cyan);
-}
-
-void SonolumiClipperAudioProcessorEditor::configureMiniKnob (juce::Slider& slider, const juce::String& tooltip)
-{
-    configureKnob (slider, tooltip);
     slider.setColour (juce::Slider::rotarySliderFillColourId, ui::cyan);
 }
 
@@ -433,78 +431,73 @@ void SonolumiClipperAudioProcessorEditor::resized()
     left.removeFromTop (S (8));
     inputStats.setBounds (left.removeFromTop (S (150)));
 
-    auto leftBottom = left.removeFromBottom (S (160));
-    inputKnob.setBounds (leftBottom.removeFromTop (S (108)).reduced (S (4), 0));
-    inputLabel.setBounds (leftBottom.removeFromTop (S (18)));
+    auto leftBottom = left.removeFromBottom (S (164));
+    bandButton.setBounds (leftBottom.removeFromTop (S (30)).reduced (S (8), 0));
     leftBottom.removeFromTop (S (4));
-    linkButton.setBounds (leftBottom.removeFromTop (S (28)).reduced (S (8), 0));
+    inputKnob.setBounds (leftBottom.removeFromTop (S (104)).reduced (S (4), 0));
+    inputLabel.setBounds (leftBottom.removeFromTop (S (18)));
 
     right.removeFromTop (S (4));
     outputMeter.setBounds (right.removeFromTop (S (330)));
     right.removeFromTop (S (8));
     outputStats.setBounds (right.removeFromTop (S (150)));
 
-    auto rightBottom = right.removeFromBottom (S (140));
-    outputKnob.setBounds (rightBottom.removeFromTop (S (108)).reduced (S (4), 0));
+    auto rightBottom = right.removeFromBottom (S (164));
+    linkButton.setBounds (rightBottom.removeFromTop (S (30)).reduced (S (8), 0));
+    rightBottom.removeFromTop (S (4));
+    outputKnob.setBounds (rightBottom.removeFromTop (S (104)).reduced (S (4), 0));
     outputLabel.setBounds (rightBottom.removeFromTop (S (18)));
 
 
     infoOverlay.setBounds (getLocalBounds());
 
-    // ---- Single vertical budget anchored on the LINK row; scales at every window size ----
-    const int linkY = linkButton.getY();
-    const int ctrlH = S (28);
-    const int knobH = S (92);
-    const int bandH = S (110);
-    const int gap   = S (6);
+    // ---- Centre console: one top-down vertical budget that scales at every size ----
+    const int specH = S (376);
+    const int bandH = S (138);
+    const int knobRowH = S (110);
+    const int gap1  = S (10);
+    const int gap2  = S (12);
+    const int gap3  = S (12);
 
-    const int bandY = linkY - ctrlH - gap - knobH - gap - bandH;
-    const int specH = bandY - gap - centre.getY();
+    int cy = centre.getY();
 
-    display.setBounds (juce::Rectangle<int> (centre.getX(), centre.getY(), centre.getWidth(), specH));
+    // Spectrum analyzer.
+    display.setBounds (juce::Rectangle<int> (centre.getX(), cy, centre.getWidth(), specH));
+    cy += specH + gap1;
 
-    // Four EQ band strips
-    auto bandArea = juce::Rectangle<int> (centre.getX(), bandY, centre.getWidth(), bandH);
+    // Four EQ band strips, each with a real level + GR meter.
+    auto bandArea = juce::Rectangle<int> (centre.getX(), cy, centre.getWidth(), bandH);
     auto bandHeader = bandArea.removeFromTop (S (18));
     crossoverHint.setBounds (bandHeader.withTrimmedLeft (S (8)).withTrimmedBottom (S (2)));
-    const int stripGap = S (6);
+    const int stripGap = S (8);
     const int stripWidth = (bandArea.getWidth() - stripGap * 3) / 4;
-    const int band4Centre = bandArea.getX() + 3 * stripWidth + stripGap * 3 + stripWidth / 2;
     for (int i = 0; i < 4; ++i)
     {
         bandStrips[(size_t) i]->setBounds (bandArea.removeFromLeft (stripWidth));
         if (i < 3) bandArea.removeFromLeft (stripGap);
     }
+    cy += bandH + gap2;
 
-    // Bottom row on the LINK line: 4-BAND + OVERSAMPLE + MIX + SATURATION, evenly spaced.
-    bandButton.setBounds (juce::Rectangle<int> (centre.getX(), linkY, S (92), ctrlH).reduced (S (8), 0));
-    const int osW = S (150), mixW = S (300), satW = S (220), gW = S (22);
-    const int groupW = osW + gW + mixW + gW + satW;
-    const int groupX = centre.getCentreX() - groupW / 2;
-    auto osArea = juce::Rectangle<int> (groupX, linkY, osW, S (38));
-    oversamplingBox.setBounds (osArea.withHeight (S (30)).reduced (0, S (1)));
-    oversamplingLabel.setBounds (osArea.withY (linkY - S (14)).withHeight (S (14)));
-    auto mixArea = juce::Rectangle<int> (osArea.getRight() + gW, linkY, mixW, S (38));
-    mixSlider.setBounds (mixArea.withHeight (S (38)));
-    mixLabel.setBounds (mixArea.withY (linkY - S (14)).withHeight (S (14)));
-    auto satArea = juce::Rectangle<int> (mixArea.getRight() + gW, linkY, satW, S (38));
-    modeBox.setBounds (satArea.withHeight (S (30)).reduced (0, S (1)));
-    modeLabel.setBounds (satArea.withY (linkY - S (14)).withHeight (S (14)));
+    // Four centre knobs: CEILING / SHAPE / STEREO / MIX, evenly spread.
+    const int kW = S (104), kGap = S (24);
+    const int kTotal = 4 * kW + 3 * kGap;
+    const int kX = centre.getCentreX() - kTotal / 2;
+    const auto placeKnob = [S, kX, kW, kGap, cy] (int index, juce::Label& label, juce::Slider& knob)
+    {
+        const int x = kX + index * (kW + kGap);
+        knob.setBounds (juce::Rectangle<int> (x, cy, kW, S (94)));
+        label.setBounds (juce::Rectangle<int> (x, cy + S (94), kW, S (16)));
+    };
+    placeKnob (0, ceilingLabel, ceilingSlider);
+    placeKnob (1, shapeLabel, shapeSlider);
+    placeKnob (2, stereoLabel, stereoSlider);
+    placeKnob (3, mixLabel, mixSlider);
+    cy += knobRowH + gap3;
 
-    // Full-size CEILING / SHAPE / STEREO knobs in their own row, above the controls.
-    const int knobW = S (88), knobGap = S (8);
-    const int knobTotal = 3 * knobW + 2 * knobGap;
-    const int knobX = juce::jmin (centre.getRight() - S (10) - knobTotal, band4Centre - knobTotal / 2);
-    const int knobY = linkY - S (22) - gap - knobH;
-    auto k1 = juce::Rectangle<int> (knobX, knobY, knobW, knobH);
-    ceilingLabel.setBounds (k1.removeFromBottom (S (14)));
-    ceilingKnob.setBounds (k1);
-    auto k2 = juce::Rectangle<int> (knobX + knobW + knobGap, knobY, knobW, knobH);
-    shapeLabel.setBounds (k2.removeFromBottom (S (14)));
-    shapeKnob.setBounds (k2);
-    auto k3 = juce::Rectangle<int> (knobX + 2 * (knobW + knobGap), knobY, knobW, knobH);
-    stereoLabel.setBounds (k3.removeFromBottom (S (14)));
-    stereoKnob.setBounds (k3);
+    // OVERSAMPLE / SATURATION menus: unlabelled, spread symmetrically along the base.
+    const int menuW = S (230);
+    oversamplingBox.setBounds (juce::Rectangle<int> (centre.getX() + S (24), cy, menuW, S (30)));
+    modeBox.setBounds (juce::Rectangle<int> (centre.getRight() - S (24) - menuW, cy, menuW, S (30)));
     const auto screwSize = S (14);
     const std::array<juce::Point<int>, 8> screwPositions {
         juce::Point<int> { S (10), S (10) }, { getWidth() - S (24), S (10) },
