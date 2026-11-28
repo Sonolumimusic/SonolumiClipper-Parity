@@ -1201,8 +1201,9 @@ void BandStrip::paint (juce::Graphics& g)
     if (mbOn && gr > 0.01f) { auto g2 = meterRow.withWidth (meterRow.getWidth() * gr / 12.0f); g.setColour (ui::orange.withAlpha (0.95f)); g.fillRoundedRectangle (g2, 2.0f); }
     g.setFont (SonolumiLookAndFeel::monoFont (13.0f));
     g.setColour (ui::orange.withAlpha (0.85f * dim));
-    g.drawText (juce::String (gain, 1) + " dB",
-                r.reduced (7.0f).removeFromBottom (10.0f), juce::Justification::centredRight, false);
+    auto valueRow = r.reduced (7.0f).removeFromBottom (10.0f);
+    valueRow.removeFromLeft (juce::jmax (0.0f, valueRow.getWidth() - 52.0f));
+    g.drawText (juce::String (gain, 1) + " dB", valueRow, juce::Justification::centredRight, false);
 }
 
 void BandStrip::resized()

@@ -80,7 +80,7 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     stereoKnob.setColour (juce::Slider::rotarySliderFillColourId, ui::purple);
 
     mixSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    mixSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 54, 15);
+    mixSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 54, 15);
     mixSlider.setRange (0.0, 100.0, 0.01);
     mixSlider.setDoubleClickReturnValue (true, 100.0);
     mixSlider.setNumDecimalPlacesToDisplay (0);
