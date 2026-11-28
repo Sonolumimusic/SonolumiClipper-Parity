@@ -1208,7 +1208,7 @@ void BandStrip::paint (juce::Graphics& g)
     g.setFont (SonolumiLookAndFeel::monoFont (13.0f));
     g.setColour (ui::orange.withAlpha (0.85f * dim));
     g.drawText (juce::String (gain, 1) + " dB",
-                r.reduced (7.0f).removeFromBottom (12.0f), juce::Justification::centredRight, false);
+                r.reduced (7.0f).removeFromBottom (16.0f), juce::Justification::centredRight, false);
 }
 
 void BandStrip::resized()

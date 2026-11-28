@@ -274,7 +274,7 @@ void SonolumiClipperAudioProcessorEditor::updatePresetBox()
 void SonolumiClipperAudioProcessorEditor::updatePhaseButton()
 {
     const auto phase = (int) processor.apvts.getRawParameterValue (params::phase)->load();
-    phaseButton.setButtonText (phase == 0 ? "MIN PHASE" : "LINEAR PHASE");
+    phaseButton.setButtonText (phase == 0 ? "PHASE" : "PHASE");
     phaseButton.setToggleState (phase == 1, juce::dontSendNotification);
     phaseButton.setColour (juce::TextButton::buttonOnColourId, ui::orange);
 }
