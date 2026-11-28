@@ -263,32 +263,49 @@ void SwedenBadge::paint (juce::Graphics& g)
     const float flagH = juce::jmin (34.0f, r.getHeight() * 0.70f);
     const auto flag = juce::Rectangle<float> (flagW, flagH).withCentre (r.getCentre());
 
-    // Recessed well — the flag sits down inside the placquette.
-    const auto well = flag.expanded (5.0f);
-    g.setColour (ui::background.withAlpha (0.98f)); g.fillRoundedRectangle (well, 3.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.85f)); g.drawRoundedRectangle (well, 3.0f, 1.6f);
-    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    // Deep recessed window with a chrome lip, so the flag reads as inset glass.
+    const auto well = flag.expanded (6.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.92f)); g.fillRoundedRectangle (well, 4.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.85f)); g.drawRoundedRectangle (well, 4.0f, 1.6f);
+    g.setColour (juce::Colour (0xffdbe9f2).withAlpha (0.16f));
     g.drawLine (well.getX() + 2.0f, well.getBottom() - 1.0f,
                 well.getRight() - 2.0f, well.getBottom() - 1.0f, 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.10f));
+    g.drawLine (well.getX() + 2.0f, well.getY() + 1.0f,
+                well.getRight() - 2.0f, well.getY() + 1.0f, 1.0f);
 
-    // Blue field with a lit-to-dark gradient and a soft sheen.
-    juce::ColourGradient blue (juce::Colour (0xff008fc9), flag.getX(), flag.getY(),
-                               juce::Colour (0xff00466f), flag.getRight(), flag.getBottom(), false);
+    // Bright Nordic blue with a lit upper-left corner.
+    juce::ColourGradient blue (juce::Colour (0xff1a9ce0), flag.getX(), flag.getY(),
+                               juce::Colour (0xff004e99), flag.getRight(), flag.getBottom(), false);
+    blue.addColour (0.55, juce::Colour (0xff0074c4));
     g.setGradientFill (blue); g.fillRect (flag);
 
-    juce::ColourGradient gold (juce::Colour (0xffffe45c), flag.getX(), flag.getY(),
-                               juce::Colour (0xffe0a000), flag.getRight(), flag.getBottom(), false);
-    g.setGradientFill (gold);
-    g.fillRect (flag.getX() + flag.getWidth() * 0.32f, flag.getY(), 6.0f, flag.getHeight());
-    g.fillRect (flag.getX(), flag.getY() + flag.getHeight() * 0.43f, flag.getWidth(), 6.0f);
+    // Nordic cross: golden, with its own glow and a bright top edge.
+    const float bar = juce::jmax (4.0f, flag.getHeight() * 0.19f);
+    const float crossX = flag.getX() + flag.getWidth() * 0.32f;
+    const float crossY = flag.getY() + flag.getHeight() * 0.42f;
+    g.setColour (juce::Colour (0xffffd25c).withAlpha (0.35f));
+    g.fillRect (crossX - 2.0f, flag.getY(), bar + 4.0f, flag.getHeight());
+    g.fillRect (flag.getX(), crossY - 2.0f, flag.getWidth(), bar + 4.0f);
 
-    juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.30f), flag.getX(), flag.getY(),
+    juce::ColourGradient gold (juce::Colour (0xffffef9a), crossX, flag.getY(),
+                               juce::Colour (0xffe2ab00), crossX, flag.getBottom(), false);
+    g.setGradientFill (gold);
+    g.fillRect (crossX, flag.getY(), bar, flag.getHeight());
+    g.fillRect (flag.getX(), crossY, flag.getWidth(), bar);
+
+    // Glass sheen sweeping across the whole flag.
+    juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.34f), flag.getX(), flag.getY(),
                                 juce::Colours::transparentWhite, flag.getRight(), flag.getCentreY(), false);
     g.setGradientFill (sheen); g.fillRect (flag);
+    juce::ColourGradient shade (juce::Colours::transparentBlack, flag.getCentreX(), flag.getCentreY(),
+                                juce::Colours::black.withAlpha (0.22f), flag.getBottomRight().x,
+                                flag.getBottomRight().y, true);
+    g.setGradientFill (shade); g.fillRect (flag);
 
-    g.setColour (juce::Colours::black.withAlpha (0.40f)); g.drawRect (flag, 1.0f);
-    g.setColour (ui::cyan.withAlpha (0.18f));
-    g.drawRoundedRectangle (well.expanded (1.0f), 4.0f, 0.8f);
+    g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRect (flag, 1.0f);
+    g.setColour (juce::Colour (0xffeaf7ff).withAlpha (0.22f));
+    g.drawRoundedRectangle (well.expanded (1.0f), 5.0f, 0.8f);
 }
 void Tagline::paint (juce::Graphics& g)
 {
@@ -296,10 +313,31 @@ void Tagline::paint (juce::Graphics& g)
     drawScrewedPlate (g, r.reduced (1.0f), 6.0f, 3.0f);
     if (infoLit) { g.setColour (ui::cyan.withAlpha (0.12f)); g.fillRoundedRectangle (r.reduced (2.0f), 6.0f); g.setColour (ui::cyan.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (2.0f), 6.0f, 1.4f); }
     r = r.reduced (8.0f);
-    g.setFont (SonolumiLookAndFeel::uiFont (11.5f, true)); g.setColour (ui::muted);
-    g.drawText ("SONOLUMI AUDIO", r.removeFromTop (r.getHeight() * 0.5f), juce::Justification::centred, false);
-    g.setFont (SonolumiLookAndFeel::uiFont (11.5f, false)); g.setColour (ui::cyan);
-    g.drawText ("sound 2 light", r, juce::Justification::centred, false);
+    auto brand = r.removeFromTop (r.getHeight() * 0.5f);
+    auto motto = r;
+
+    // Engraved, raised wordmark: shadow first, then a lit metal face.
+    g.setFont (SonolumiLookAndFeel::uiFont (12.0f, true));
+    g.setColour (juce::Colours::black.withAlpha (0.75f));
+    g.drawText ("SONOLUMI AUDIO", brand.translated (0.0f, 1.6f), juce::Justification::centred, false);
+    juce::ColourGradient face (ui::text.withAlpha (0.98f), 0.0f, brand.getY(),
+                               ui::muted.withAlpha (0.85f), 0.0f, brand.getBottom(), false);
+    face.addColour (0.45, juce::Colours::white.withAlpha (0.95f));
+    g.setGradientFill (face);
+    g.drawText ("SONOLUMI AUDIO", brand, juce::Justification::centred, false);
+    g.setColour (juce::Colours::white.withAlpha (0.35f));
+    g.drawText ("SONOLUMI AUDIO", brand.translated (0.0f, -0.7f), juce::Justification::centred, false);
+
+    // The philosophy line glows from below, like light through frosted glass.
+    g.setFont (SonolumiLookAndFeel::uiFont (11.5f, false));
+    g.setColour (ui::cyan.withAlpha (0.18f));
+    g.drawText ("sound 2 light", motto.translated (0.0f, 2.0f), juce::Justification::centred, false);
+    juce::ColourGradient glow (ui::cyan.withAlpha (0.95f), 0.0f, motto.getY(),
+                               ui::cyanDim.withAlpha (0.85f), 0.0f, motto.getBottom(), false);
+    g.setGradientFill (glow);
+    g.drawText ("sound 2 light", motto, juce::Justification::centred, false);
+    g.setColour (ui::text.withAlpha (0.55f));
+    g.drawText ("sound 2 light", motto.translated (0.0f, -0.6f), juce::Justification::centred, false);
 }
 void Tagline::mouseDown (const juce::MouseEvent&)
 {
