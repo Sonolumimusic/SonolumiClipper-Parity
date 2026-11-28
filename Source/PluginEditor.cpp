@@ -459,7 +459,8 @@ void SonolumiClipperAudioProcessorEditor::resized()
     inputStats.setBounds (left.removeFromTop (S (150)));
 
     auto leftBottom = left.removeFromBottom (S (164));
-    leftBottom.removeFromTop (S (34));
+    bandButton.setBounds (leftBottom.removeFromTop (S (30)).reduced (S (4), 0));
+    leftBottom.removeFromTop (S (4));
     inputKnob.setBounds (leftBottom.removeFromTop (S (104)).reduced (S (4), 0));
     inputLabel.setBounds (leftBottom.removeFromTop (S (18)));
 
@@ -480,11 +481,11 @@ void SonolumiClipperAudioProcessorEditor::resized()
     powerDimmer.setKeepLitArea (logo.getBounds());
 
     // ---- Centre console: one top-down vertical budget that scales at every size ----
-    const int specH = S (364);
-    const int bandH = S (138);
-    const int knobRowH = S (126);
+    const int specH = S (376);
+    const int bandH = S (150);
+    const int knobRowH = S (142);
     const int gap1  = S (10);
-    const int gap2  = S (54);
+    const int gap2  = S (14);
 
     int cy = centre.getY();
 
@@ -507,16 +508,14 @@ void SonolumiClipperAudioProcessorEditor::resized()
 
     // EQ toggle sits under BAND 1, just right of centre; SATURATION sits under
     // BAND 4 beside LINK in the right rail.
-    const int switchY = linkButton.getY();
-    bandButton.setBounds (juce::Rectangle<int> (centre.getX() + stripWidth - S (100),
-                                                switchY, S (100), S (28)));
     oversamplingBox.setBounds (juce::Rectangle<int> (0, 0, 0, 0));
 
-    // Five centre knobs, MIX in the middle and larger than the others.
-    const int kW = S (96), kMixW = S (132), kGap = S (20);
+    // Five centre knobs, MIX in the middle and 15% larger than the others.
+    const int kW = S (96), kMixW = S (152), kGap = S (20);
+    const int kSmallH = S (100), kMixH = S (126);
     const int kTotal = 4 * kW + kMixW + 4 * kGap;
     const int kX = centre.getCentreX() - kTotal / 2;
-    const auto putKnob = [S, kX, cy, knobRowH] (int x, int w, int h,
+    const auto putKnob = [S, cy, knobRowH] (int x, int w, int h,
                                                juce::Label& label, juce::Slider& knob)
     {
         const int top = cy + (knobRowH - h - S (16)) / 2;
@@ -524,15 +523,15 @@ void SonolumiClipperAudioProcessorEditor::resized()
         label.setBounds (juce::Rectangle<int> (x, top + h, w, S (16)));
     };
     int x = kX;
-    putKnob (x, kW, S (96), oversamplingLabel, oversamplingSlider);           x += kW + kGap;
-    putKnob (x, kW, S (96), ceilingLabel, ceilingSlider);                     x += kW + kGap;
-    putKnob (x, kMixW, S (110), mixLabel, mixSlider);                         x += kMixW + kGap;
-    putKnob (x, kW, S (96), stereoLabel, stereoSlider);                       x += kW + kGap;
-    putKnob (x, kW, S (96), shapeLabel, shapeSlider);                         x += kW + kGap;
+    putKnob (x, kW, kSmallH, oversamplingLabel, oversamplingSlider);           x += kW + kGap;
+    putKnob (x, kW, kSmallH, ceilingLabel, ceilingSlider);                     x += kW + kGap;
+    putKnob (x, kMixW, kMixH, mixLabel, mixSlider);                         x += kMixW + kGap;
+    putKnob (x, kW, kSmallH, stereoLabel, stereoSlider);                       x += kW + kGap;
+    putKnob (x, kW, kSmallH, shapeLabel, shapeSlider);                         x += kW + kGap;
 
-    // SATURATION sits immediately to the right of the SHAPE knob.
-    modeBox.setBounds (juce::Rectangle<int> (x + kGap, cy + (knobRowH - S (30)) / 2,
-                                             S (180), S (30)));
+    // SATURATION is centred vertically on the SHAPE knob, between it and OUTPUT.
+    modeBox.setBounds (juce::Rectangle<int> (x + S (12), cy + (knobRowH - S (30)) / 2,
+                                             S (140), S (30)));
     const auto screwSize = S (14);
     const std::array<juce::Point<int>, 8> screwPositions {
         juce::Point<int> { S (10), S (10) }, { getWidth() - S (24), S (10) },

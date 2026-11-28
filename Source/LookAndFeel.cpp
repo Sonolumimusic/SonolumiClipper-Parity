@@ -405,6 +405,19 @@ void SonolumiLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
         g.fillRoundedRectangle (bounds.getX() + 5.0f, bounds.getBottom() - 3.0f,
                                 bounds.getWidth() - 10.0f, 1.5f, 0.75f);
     }
+
+    // Sunken switch well: dark lip above, catch-light below, so the button
+    // reads as lowered into the header rail.
+    const auto well = bounds.reduced (1.0f);
+    g.setColour (juce::Colours::black.withAlpha (shouldDrawButtonAsDown ? 0.30f : 0.55f));
+    g.drawRoundedRectangle (well, 4.0f, 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (shouldDrawButtonAsDown ? 0.05f : 0.13f));
+    g.drawLine (well.getX() + 3.0f, well.getBottom() - 1.0f,
+                well.getRight() - 3.0f, well.getBottom() - 1.0f, 1.0f);
+    juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.10f), well.getX(), well.getY(),
+                                juce::Colours::transparentWhite, well.getX(), well.getCentreY(), false);
+    g.setGradientFill (sheen);
+    g.fillRoundedRectangle (well, 4.0f);
 }
 
 void SonolumiLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button,

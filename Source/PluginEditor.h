@@ -56,7 +56,7 @@ private:
     juce::TextButton deltaButton { "DELTA" };
     juce::TextButton abButton { "A/B" };
     juce::TextButton linkButton { "LINK" };
-    juce::TextButton bandButton { "EQ" };
+    juce::TextButton bandButton { "EQ BANDS" };
 
     std::array<std::unique_ptr<BandStrip>, 4> bandStrips;
     std::array<std::unique_ptr<Screw>, 8> screws;

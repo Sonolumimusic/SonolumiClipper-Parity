@@ -122,7 +122,22 @@ void SonolumiLogo::paint (juce::Graphics& g)
     const auto logo = SonolumiLookAndFeel::logoFont (juce::jlimit (20.0f, 34.0f, area.getHeight() * 0.58f));
     const auto clipperFont = SonolumiLookAndFeel::uiFont (juce::jlimit (9.0f, 14.0f, area.getHeight() * 0.22f), false);
 
-    drawScrewedPlate (g, area.reduced (2.0f), 8.0f, 3.0f);
+    // The logo plaque is raised off the rail: soft cast shadow, top catch-light
+    // and a darker lower lip give it depth.
+    const auto plate = area.reduced (2.0f);
+    for (int i = 4; i >= 1; --i)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.05f * (float) i));
+        g.fillRoundedRectangle (plate.translated (0.0f, (float) i * 1.5f), 9.0f);
+    }
+    drawScrewedPlate (g, plate, 8.0f, 3.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.20f));
+    g.drawLine (plate.getX() + 9.0f, plate.getY() + 1.6f,
+                plate.getRight() - 9.0f, plate.getY() + 1.6f, 1.2f);
+    g.setColour (juce::Colours::black.withAlpha (0.40f));
+    g.drawLine (plate.getX() + 9.0f, plate.getBottom() - 1.6f,
+                plate.getRight() - 9.0f, plate.getBottom() - 1.6f, 1.2f);
+
     area = area.reduced (10.0f);
 
     const auto hovered = isMouseOver();
@@ -247,11 +262,33 @@ void SwedenBadge::paint (juce::Graphics& g)
     const float flagW = juce::jmin (54.0f, r.getWidth() * 0.60f);
     const float flagH = juce::jmin (34.0f, r.getHeight() * 0.70f);
     const auto flag = juce::Rectangle<float> (flagW, flagH).withCentre (r.getCentre());
-    g.setColour (juce::Colour (0xff006aa7)); g.fillRect (flag);
-    g.setColour (juce::Colour (0xfffecc00));
+
+    // Recessed well — the flag sits down inside the placquette.
+    const auto well = flag.expanded (5.0f);
+    g.setColour (ui::background.withAlpha (0.98f)); g.fillRoundedRectangle (well, 3.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.85f)); g.drawRoundedRectangle (well, 3.0f, 1.6f);
+    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    g.drawLine (well.getX() + 2.0f, well.getBottom() - 1.0f,
+                well.getRight() - 2.0f, well.getBottom() - 1.0f, 1.0f);
+
+    // Blue field with a lit-to-dark gradient and a soft sheen.
+    juce::ColourGradient blue (juce::Colour (0xff008fc9), flag.getX(), flag.getY(),
+                               juce::Colour (0xff00466f), flag.getRight(), flag.getBottom(), false);
+    g.setGradientFill (blue); g.fillRect (flag);
+
+    juce::ColourGradient gold (juce::Colour (0xffffe45c), flag.getX(), flag.getY(),
+                               juce::Colour (0xffe0a000), flag.getRight(), flag.getBottom(), false);
+    g.setGradientFill (gold);
     g.fillRect (flag.getX() + flag.getWidth() * 0.32f, flag.getY(), 6.0f, flag.getHeight());
     g.fillRect (flag.getX(), flag.getY() + flag.getHeight() * 0.43f, flag.getWidth(), 6.0f);
-    g.setColour (ui::text.withAlpha (0.18f)); g.drawRect (flag, 1.0f);
+
+    juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.30f), flag.getX(), flag.getY(),
+                                juce::Colours::transparentWhite, flag.getRight(), flag.getCentreY(), false);
+    g.setGradientFill (sheen); g.fillRect (flag);
+
+    g.setColour (juce::Colours::black.withAlpha (0.40f)); g.drawRect (flag, 1.0f);
+    g.setColour (ui::cyan.withAlpha (0.18f));
+    g.drawRoundedRectangle (well.expanded (1.0f), 4.0f, 0.8f);
 }
 void Tagline::paint (juce::Graphics& g)
 {
@@ -466,7 +503,7 @@ void MainDisplay::paint (juce::Graphics& g)
     drawCrossovers (g, plot);
 
     auto hud = plot.reduced (6.0f);
-    auto bottom = hud.removeFromBottom (158.0f);
+    auto bottom = hud.removeFromBottom (132.0f);
     drawTransfer (g, bottom.removeFromLeft (150.0f));
     drawScope (g, bottom.removeFromRight (470.0f));
     drawBandChips (g, plot);
@@ -736,7 +773,7 @@ void MainDisplay::drawTransfer (juce::Graphics& g, juce::Rectangle<float> area)
     auto title = inner.removeFromTop (12.0f);
     g.setFont (SonolumiLookAndFeel::monoFont (10.5f));
     g.setColour (ui::muted);
-    g.drawText ("TRANSFER", title.removeFromLeft (52.0f), juce::Justification::centredLeft, false);
+    g.drawText ("SHAPE", title.removeFromLeft (52.0f), juce::Justification::centredLeft, false);
     g.setColour (ui::cyan.withAlpha (0.75f));
     g.drawText (getClipModeName ((int) rawValue (processor, params::mode)), title,
                 juce::Justification::centredRight, false);
@@ -1213,9 +1250,9 @@ void BandStrip::paint (juce::Graphics& g)
                                 ui::panelDark.withAlpha (0.85f), r.getX(), r.getBottom(), false);
     g.setGradientFill (panel);
     g.fillRoundedRectangle (r, 6.0f);
-    if (active) { g.setColour (ui::cyan.withAlpha (0.30f)); g.fillRoundedRectangle (r.expanded (1.0f), 7.0f); }
-    g.setColour (active ? ui::cyan.withAlpha (0.95f) : ui::muted.withAlpha (0.25f));
-    g.drawRoundedRectangle (r, 6.0f, active ? 2.0f : 1.0f);
+    // EQ on lights only the frame — the panel skin stays dark and calm.
+    g.setColour (active ? ui::cyan.withAlpha (0.90f) : ui::muted.withAlpha (0.25f));
+    g.drawRoundedRectangle (r, 6.0f, active ? 2.4f : 1.0f);
     g.setColour (juce::Colours::white.withAlpha (0.04f));
     g.drawRoundedRectangle (r.reduced (1.5f), 5.0f, 0.8f);
 
@@ -1234,11 +1271,14 @@ void BandStrip::paint (juce::Graphics& g)
     g.drawText (juce::String (gain, 1) + " dB", header,
                 juce::Justification::centredRight, false);
 
-    // Components reserved by resized(): mode box, gap, gain slider, gap.
-    inner.removeFromTop (22.0f + 10.0f + 30.0f + 8.0f);
+    // Components reserved by resized(): mode box, gap, gain slider.
+    inner.removeFromTop (22.0f + 10.0f + 30.0f);
 
-    // Readout row: live level and gain reduction.
-    auto readout = inner.removeFromTop (14.0f);
+    // Meter and its readout are anchored to the bottom so they stay visible at
+    // the smallest window size.
+    auto meter = inner.removeFromBottom (24.0f);
+    inner.removeFromBottom (2.0f);
+    auto readout = inner.removeFromBottom (14.0f);
     g.setFont (SonolumiLookAndFeel::monoFont (10.5f));
     g.setColour (ui::cyan.withAlpha (mbOn ? 0.95f : 0.4f));
     g.drawText ("LVL " + (levelDb <= -60.0f ? juce::String ("-inf") : juce::String (levelDb, 1)),
@@ -1247,9 +1287,6 @@ void BandStrip::paint (juce::Graphics& g)
     g.setColour (ui::orange.withAlpha (mbOn ? 0.95f : 0.4f));
     g.drawText ("GR " + juce::String (grDb, 1), readout,
                 juce::Justification::centredRight, false);
-
-    inner.removeFromTop (2.0f);
-    auto meter = inner.removeFromTop (18.0f);
 
     // One-line LED-style meter: cyan→green→orange→red by band level,
     // with a peak-hold marker and an orange gain-reduction bar beneath it.
