@@ -1183,10 +1183,20 @@ void BandStrip::paint (juce::Graphics& g)
     const auto high = band == 0 ? x1 : (band == 1 ? x2 : (band == 2 ? x3 : 20000.0f));
     const auto gainId = juce::String ("bandGain") + juce::String (band + 1);
     const auto gain = rawValue (processor, gainId.toRawUTF8());
+    // Segmented LED gain-reduction meter, same palette as the input/output meters.
     const auto gr = juce::jlimit (0.0f, 12.0f, processor.getEngine().getBandGainReduction (band));
-    auto meter = r.reduced (7.0f).removeFromBottom (5.0f);
-    g.setColour (ui::background.withAlpha (0.9f)); g.fillRoundedRectangle (meter, 2.5f);
-    if (gr > 0.01f && mbOn) { auto lit = meter.withWidth (meter.getWidth() * gr / 12.0f); g.setColour (ui::orange.withAlpha (0.85f)); g.fillRoundedRectangle (lit, 2.5f); }
+    auto meter = r.reduced (7.0f).removeFromBottom (6.0f);
+    g.setColour (ui::background.withAlpha (0.9f)); g.fillRoundedRectangle (meter, 2.0f);
+    const int segments = 16;
+    const float litTo = mbOn ? (float) segments * gr / 12.0f : 0.0f;
+    for (int s = 0; s < segments; ++s)
+    {
+        auto seg = meter.reduced (1.0f, 1.0f);
+        seg.setWidth ((seg.getWidth() - (segments - 1) * 1.5f) / (float) segments);
+        seg.translate ((float) s * (seg.getWidth() + 1.5f), 0.0f);
+        g.setColour (s < (int) litTo ? (s < 6 ? ui::cyan : s < 11 ? ui::green : ui::orange) : ui::muted.withAlpha (0.16f));
+        g.fillRect (seg);
+    }
     g.setFont (SonolumiLookAndFeel::monoFont (13.0f));
     g.setColour (ui::orange.withAlpha (0.85f * dim));
     g.drawText (juce::String (gain, 1) + " dB",
