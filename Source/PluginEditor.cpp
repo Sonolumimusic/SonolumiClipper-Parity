@@ -464,12 +464,12 @@ void SonolumiClipperAudioProcessorEditor::resized()
             bandArea.removeFromLeft (gap);
     }
 
-    centre.removeFromTop (S (6));
-    auto bottom = centre.withSizeKeepingCentre (centre.getWidth(), S (84)).translated (0, S (14));
+    // Bottom control row aligned exactly with the LINK button row.
+    auto bottom = juce::Rectangle<int> (centre.getX(), linkButton.getY(), centre.getWidth(), S (44));
 
     // 4-BAND toggle: same compact size as the LINK button.
     auto bandSlot = bottom.removeFromLeft (S (92));
-    bandButton.setBounds (bandSlot.withHeight (S (28)).translated (0, (bottom.getHeight() - S (28)) / 2).reduced (S (8), 0));
+    bandButton.setBounds (bandSlot.withHeight (S (28)).reduced (S (8), 0));
 
     // Oversample / Mix / Saturation centred between the spectrum's left edge and the CEILING knob.
     const int groupW = S (110) + S (10) + S (200) + S (10) + S (160);
