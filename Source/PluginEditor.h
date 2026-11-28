@@ -50,6 +50,7 @@ private:
     juce::TextButton prevButton { "<" }, nextButton { ">" };
     juce::TextButton infoButton { "i" };
     InfoOverlay infoOverlay;
+    PowerDimmer powerDimmer;
     sonolumi::LitButton msButton { "M/S" };
     sonolumi::LitButton phaseButton { "PHASE" };
     juce::TextButton deltaButton { "DELTA" };

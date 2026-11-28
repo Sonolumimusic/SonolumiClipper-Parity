@@ -79,6 +79,18 @@ public:
     void paint (juce::Graphics&) override;
 };
 
+// Darkens the whole console when the power is off, leaving the logo live so
+// it can be switched back on.
+class PowerDimmer final : public juce::Component
+{
+public:
+    void setKeepLitArea (juce::Rectangle<int> area) { keepLit = area; repaint(); }
+    void paint (juce::Graphics&) override;
+
+private:
+    juce::Rectangle<int> keepLit;
+};
+
 class Tagline final : public juce::Component
 {
 public:

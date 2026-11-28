@@ -226,6 +226,19 @@ void drawScrewedPlate (juce::Graphics& g, juce::Rectangle<float> r, float corner
     drawScrewAt (g, { r.getX()+in, r.getY()+in }, screwRadius); drawScrewAt (g, { r.getRight()-in, r.getY()+in }, screwRadius);
     drawScrewAt (g, { r.getX()+in, r.getBottom()-in }, screwRadius); drawScrewAt (g, { r.getRight()-in, r.getBottom()-in }, screwRadius);
 }
+void PowerDimmer::paint (juce::Graphics& g)
+{
+    setInterceptsMouseClicks (false, false);
+    const auto r = getLocalBounds();
+    const auto lit = keepLit.getIntersection (r);
+    g.setColour (juce::Colours::black.withAlpha (0.72f));
+    g.fillRect (r.withBottom (lit.getY()));
+    g.fillRect (r.withTop (lit.getBottom()));
+    const auto band = r.withTop (lit.getY()).withBottom (lit.getBottom());
+    g.fillRect (band.withRight (lit.getX()));
+    g.fillRect (band.withLeft (lit.getRight()));
+}
+
 void SwedenBadge::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
@@ -1163,7 +1176,9 @@ void BandStrip::timerCallback()
     }
     const auto muteId = (juce::String ("bandMute") + juce::String (band + 1)).toRawUTF8();
     const bool isMute = rawValue (processor, muteId) > 0.5f;
-    active = isSolo || isMute;
+    // Own the active state here only: the editor used to set it from a second
+    // timer at a different rate, which made the band frames flicker.
+    active = rawValue (processor, params::multiband) > 0.5f;
     soloButton.setColour (juce::TextButton::buttonOnColourId, ui::orange);
 
     // Real per-band metering, smoothed like the input/output LED meters.
