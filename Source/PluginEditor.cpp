@@ -80,7 +80,7 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     stereoKnob.setColour (juce::Slider::rotarySliderFillColourId, ui::purple);
 
     mixSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    mixSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 54, 15);
+    mixSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 14);
     mixSlider.setRange (0.0, 100.0, 0.01);
     mixSlider.setDoubleClickReturnValue (true, 100.0);
     mixSlider.setNumDecimalPlacesToDisplay (0);
@@ -396,23 +396,28 @@ void SonolumiClipperAudioProcessorEditor::resized()
     auto header = getLocalBounds().removeFromTop (S (70)).reduced (S (10), S (7));
     swedenBadge.setBounds (header.removeFromLeft (S (180)));
     tagline.setBounds (header.removeFromRight (S (180)));
-    logo.setBounds (header);
 
-    // Symmetrical header: preset menu + stacked arrows on the left, mode buttons on the right.
-    const int sideW = S (232);
-    auto presetArea = header.removeFromLeft (sideW).withTrimmedTop (S (9)).withTrimmedBottom (S (9));
+    // Symmetrical header: equal margins for the preset group (left) and mode buttons (right).
+    const int margin = S (22);
+    auto bar = header.reduced (margin, 0).withTrimmedTop (S (9)).withTrimmedBottom (S (9));
+    const int presetW = S (198) + S (4) + S (26);
+    const int buttonW = S (70) + S (6) + S (70);
+    auto presetArea = bar.removeFromLeft (presetW);
     presetBox.setBounds (presetArea.removeFromLeft (S (198)));
     presetArea.removeFromLeft (S (4));
     auto arrowStack = presetArea.withWidth (S (26));
     prevButton.setBounds (arrowStack.removeFromTop (arrowStack.getHeight() / 2).reduced (0, 1));
     nextButton.setBounds (arrowStack.reduced (0, 1));
 
-    auto btnArea = header.removeFromRight (sideW).withTrimmedTop (S (9)).withTrimmedBottom (S (9));
+    auto btnArea = bar.removeFromRight (buttonW);
     auto stackPair = [] (juce::Rectangle<int> slot, juce::Button& upper, juce::Button& lower)
     { auto h = slot.getHeight() / 2; upper.setBounds (slot.removeFromTop (h).reduced (0, 1)); lower.setBounds (slot.reduced (0, 1)); };
-    auto btnStack = btnArea.withWidth (S (70)).translated (S (sideW - 70), 0);
-    stackPair (btnStack, deltaButton, abButton);
+    stackPair (btnArea.removeFromLeft (S (70)), deltaButton, abButton);
+    btnArea.removeFromLeft (S (6));
     stackPair (btnArea.withWidth (S (70)), msButton, phaseButton);
+
+    // Logo centred in the space that remains between the two groups.
+    logo.setBounds (bar);
 
     auto area = getLocalBounds();
     area.removeFromTop (S (74));
@@ -447,10 +452,10 @@ void SonolumiClipperAudioProcessorEditor::resized()
     infoOverlay.setBounds (getLocalBounds());
 
     // Spectrum now starts at the top of the content area (no separate button row).
-    display.setBounds (centre.removeFromTop (S (472)));
+    display.setBounds (centre.removeFromTop (S (440)));
     centre.removeFromTop (S (6));
 
-    auto bandArea = centre.removeFromTop (S (120));
+    auto bandArea = centre.removeFromTop (S (112));
     auto bandHeader = bandArea.removeFromTop (S (18));
     crossoverHint.setBounds (bandHeader.withTrimmedLeft (S (8)).withTrimmedBottom (S (2)));
 
@@ -464,46 +469,40 @@ void SonolumiClipperAudioProcessorEditor::resized()
             bandArea.removeFromLeft (gap);
     }
 
-    // Controls sit on the LINK row; knobs occupy the taller space above it.
     const int linkY = linkButton.getY();
-    auto bottom = juce::Rectangle<int> (centre.getX(), linkY - S (58), centre.getWidth(), S (86));
+    const int rowY  = linkY - S (6);
 
-    // 4-BAND toggle: same compact size as the LINK button, on its row.
-    auto bandSlot = bottom.removeFromLeft (S (92));
-    bandButton.setBounds (bandSlot.withY (linkY).withHeight (S (28)).reduced (S (8), 0));
+    // 4-BAND toggle: compact, aligned with LINK.
+    bandButton.setBounds (juce::Rectangle<int> (centre.getX(), linkY, S (92), S (28)).reduced (S (8), 0));
 
-    // Oversample / Mix / Saturation centred between the spectrum's left edge and the CEILING knob.
-    const int groupW = S (110) + S (10) + S (200) + S (10) + S (160);
-    const int leftEdge = display.getX();
-    auto knobStripEarly = juce::Rectangle<int> (band4Centre - S (125), bottom.getY(), S (250), bottom.getHeight());
-    const int rightEdge = knobStripEarly.getX();
-    const int span = juce::jmax (groupW, rightEdge - leftEdge);
-    auto group = juce::Rectangle<int> (leftEdge + (span - groupW) / 2, bottom.getY(), groupW, bottom.getHeight());
-    auto osArea = group.removeFromLeft (S (110));
-    oversamplingBox.setBounds (osArea.withY (linkY).withHeight (S (28)).reduced (0, S (1)));
-    oversamplingLabel.setBounds (osArea.withY (linkY - S (14)).withHeight (S (14)));
-    group.removeFromLeft (S (10));
-    auto mixArea = group.removeFromLeft (S (200));
-    mixSlider.setBounds (mixArea.withY (linkY).withHeight (S (28)));
-    mixLabel.setBounds (mixArea.withY (linkY - S (14)).withHeight (S (14)));
-    group.removeFromLeft (S (10));
-    auto modeArea = group.removeFromLeft (S (160));
-    modeBox.setBounds (modeArea.withY (linkY).withHeight (S (28)).reduced (0, S (1)));
-    modeLabel.setBounds (modeArea.withY (linkY - S (14)).withHeight (S (14)));
+    // Oversample / Mix / Saturation spread out with generous spacing across the bottom row.
+    const int osW = S (150), mixW = S (300), satW = S (220), gapW = S (22);
+    const int groupW = osW + gapW + mixW + gapW + satW;
+    const int groupX = centre.getX() + (centre.getWidth() - groupW) / 2;
+    auto osArea = juce::Rectangle<int> (groupX, rowY, osW, S (38));
+    oversamplingBox.setBounds (osArea.withY (rowY).withHeight (S (30)).reduced (0, S (1)));
+    oversamplingLabel.setBounds (osArea.withY (rowY - S (14)).withHeight (S (14)));
+    auto mixArea = juce::Rectangle<int> (osArea.getRight() + gapW, rowY, mixW, S (38));
+    mixSlider.setBounds (mixArea.withY (rowY).withHeight (S (38)));
+    mixLabel.setBounds (mixArea.withY (rowY - S (14)).withHeight (S (14)));
+    auto satArea = juce::Rectangle<int> (mixArea.getRight() + gapW, rowY, satW, S (38));
+    modeBox.setBounds (satArea.withY (rowY).withHeight (S (30)).reduced (0, S (1)));
+    modeLabel.setBounds (satArea.withY (rowY - S (14)).withHeight (S (14)));
 
-    // CEILING / SHAPE / STEREO centred under BAND 4.
-    auto knobStrip = juce::Rectangle<int> (band4Centre - S (125), bottom.getY(), S (250), S (72));
-    auto mini = knobStrip.removeFromLeft (S (76));
-    ceilingLabel.setBounds (mini.removeFromBottom (S (14)));
-    ceilingKnob.setBounds (mini);
-    knobStrip.removeFromLeft (S (6));
-    mini = knobStrip.removeFromLeft (S (76));
-    shapeLabel.setBounds (mini.removeFromBottom (S (14)));
-    shapeKnob.setBounds (mini);
-    knobStrip.removeFromLeft (S (6));
-    mini = knobStrip.removeFromLeft (S (76));
-    stereoLabel.setBounds (mini.removeFromBottom (S (14)));
-    stereoKnob.setBounds (mini);
+    // CEILING / SHAPE / STEREO: full-size knobs in the space above the bottom row, under BAND 4.
+    const int knobH = S (104), knobW = S (96), knobGap = S (8);
+    const int knobTotal = 3 * knobW + 2 * knobGap;
+    const int knobX = band4Centre - knobTotal / 2;
+    const int knobY = linkY - S (12) - knobH;
+    auto k1 = juce::Rectangle<int> (knobX, knobY, knobW, knobH);
+    ceilingLabel.setBounds (k1.removeFromBottom (S (14)));
+    ceilingKnob.setBounds (k1);
+    auto k2 = juce::Rectangle<int> (knobX + knobW + knobGap, knobY, knobW, knobH);
+    shapeLabel.setBounds (k2.removeFromBottom (S (14)));
+    shapeKnob.setBounds (k2);
+    auto k3 = juce::Rectangle<int> (knobX + 2 * (knobW + knobGap), knobY, knobW, knobH);
+    stereoLabel.setBounds (k3.removeFromBottom (S (14)));
+    stereoKnob.setBounds (k3);
 
     const auto screwSize = S (14);
     const std::array<juce::Point<int>, 8> screwPositions {

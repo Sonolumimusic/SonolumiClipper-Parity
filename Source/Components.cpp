@@ -1193,15 +1193,21 @@ void BandStrip::paint (juce::Graphics& g)
     const auto gain = rawValue (processor, gainId.toRawUTF8());
     // One-line meter: cyan shows band volume/gain, orange shows gain reduction.
     const auto gr = juce::jlimit (0.0f, 12.0f, processor.getEngine().getBandGainReduction (band));
-    auto meterRow = r.reduced (7.0f).removeFromBottom (10.0f);
-    auto grValue  = meterRow.removeFromRight (52.0f);
-    g.setColour (ui::background.withAlpha (0.9f)); g.fillRoundedRectangle (meterRow, 2.0f);
+    auto meterRow = r.reduced (7.0f).removeFromBottom (12.0f);
+    meterRow.removeFromRight (52.0f);
+    g.setColour (ui::background.withAlpha (0.95f)); g.fillRoundedRectangle (meterRow, 2.0f);
+    g.setColour (ui::muted.withAlpha (0.25f)); g.drawRoundedRectangle (meterRow, 2.0f, 0.8f);
     const float vol = juce::jlimit (0.0f, 1.0f, (gain + 12.0f) / 24.0f);
-    if (mbOn && vol > 0.01f) { auto v = meterRow.withWidth (meterRow.getWidth() * vol); g.setColour (ui::cyan.withAlpha (0.85f)); g.fillRoundedRectangle (v, 2.0f); }
-    if (mbOn && gr > 0.01f) { auto g2 = meterRow.withWidth (meterRow.getWidth() * gr / 12.0f); g.setColour (ui::orange.withAlpha (0.95f)); g.fillRoundedRectangle (g2, 2.0f); }
+    auto v = meterRow.withWidth (meterRow.getWidth() * vol);
+    g.setColour (ui::cyan.withAlpha (mbOn ? 0.9f : 0.35f)); g.fillRoundedRectangle (v, 2.0f);
+    if (mbOn && gr > 0.01f)
+    {
+        auto g2 = meterRow.withWidth (meterRow.getWidth() * gr / 12.0f);
+        g.setColour (ui::orange.withAlpha (0.95f)); g.fillRoundedRectangle (g2, 2.0f);
+    }
     g.setFont (SonolumiLookAndFeel::monoFont (13.0f));
     g.setColour (ui::orange.withAlpha (0.85f * dim));
-    auto valueRow = r.reduced (7.0f).removeFromBottom (10.0f);
+    auto valueRow = r.reduced (7.0f).removeFromBottom (12.0f);
     valueRow.removeFromLeft (juce::jmax (0.0f, valueRow.getWidth() - 52.0f));
     g.drawText (juce::String (gain, 1) + " dB", valueRow, juce::Justification::centredRight, false);
 }
