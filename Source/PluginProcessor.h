@@ -75,6 +75,7 @@ private:
 
     bool linkEngaged = false;
     bool updatingLink = false;
+    bool linkOutputChanged = false;
     float linkTrimDb = 0.0f;
 
     static constexpr int scopeSize = 4096;

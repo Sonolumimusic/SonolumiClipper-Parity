@@ -39,6 +39,7 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
 
     addAndMakeVisible (inputKnob);
     addAndMakeVisible (outputKnob);
+    addAndMakeVisible (oversamplingSlider);
     addAndMakeVisible (ceilingSlider);
     addAndMakeVisible (shapeSlider);
     addAndMakeVisible (stereoSlider);
@@ -63,7 +64,6 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     oversamplingLabel.setText ("OVERSAMPLE", juce::dontSendNotification);
     // The two menus are self-explanatory; their captions would only crowd the row.
     modeLabel.setVisible (false);
-    oversamplingLabel.setVisible (false);
 
     crossoverHint.setText ("",
                            juce::dontSendNotification);
@@ -75,14 +75,27 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
 
     configureKnob (inputKnob, "Input gain");
     configureKnob (outputKnob, "Output gain");
+
+    // Five centre knobs, each with its own accent colour.
+    configureKnob (oversamplingSlider, "Oversampling factor");
+    oversamplingSlider.setRange (0.0, 5.0, 1.0);
+    oversamplingSlider.setDoubleClickReturnValue (true, 2.0);
+    oversamplingSlider.textFromValueFunction = [] (double v)
+    {
+        static const char* names[] = { "1x", "2x", "4x", "8x", "16x", "32x" };
+        return juce::String (names[juce::jlimit (0, 5, (int) std::lround (v))]);
+    };
+    oversamplingSlider.setColour (juce::Slider::rotarySliderFillColourId, ui::red);
+
     configureKnob (ceilingSlider, "Clip ceiling");
-    configureKnob (shapeSlider, "Softness / shape");
-    configureKnob (stereoSlider, "Mid/side width");
     ceilingSlider.setColour (juce::Slider::rotarySliderFillColourId, ui::orange);
+    configureKnob (shapeSlider, "Softness / shape");
     shapeSlider.setColour (juce::Slider::rotarySliderFillColourId, ui::cyan);
+    configureKnob (stereoSlider, "Mid/side width");
     stereoSlider.setColour (juce::Slider::rotarySliderFillColourId, ui::purple);
 
     configureKnob (mixSlider, "Dry / wet mix");
+    mixSlider.setColour (juce::Slider::rotarySliderFillColourId, ui::green);
     mixSlider.setRange (0.0, 100.0, 0.01);
     mixSlider.setDoubleClickReturnValue (true, 100.0);
     mixSlider.setNumDecimalPlacesToDisplay (0);
@@ -176,8 +189,8 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
 
     addAndMakeVisible (modeBox);
     modeBox.addItemList (getClipModeNames(), 1);
-    addAndMakeVisible (oversamplingBox);
-    oversamplingBox.addItemList ({ "1x", "2x", "4x", "8x", "16x", "32x" }, 1);
+    // Oversampling is now the fifth knob; the dropdown is hidden but kept for state compatibility.
+    oversamplingBox.setVisible (false);
 
     for (int i = 0; i < 4; ++i)
     {
@@ -227,8 +240,8 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
         processor.apvts, params::mix, mixSlider);
     modeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
         processor.apvts, params::mode, modeBox);
-    oversamplingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
-        processor.apvts, params::oversampling, oversamplingBox);
+    oversamplingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        processor.apvts, params::oversampling, oversamplingSlider);
     msAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
         processor.apvts, params::midSide, msButton);
     deltaAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
@@ -478,9 +491,9 @@ void SonolumiClipperAudioProcessorEditor::resized()
     }
     cy += bandH + gap2;
 
-    // Four centre knobs: CEILING / SHAPE / STEREO / MIX, evenly spread.
-    const int kW = S (104), kGap = S (24);
-    const int kTotal = 4 * kW + 3 * kGap;
+    // Five centre knobs, MIX in the middle. Each has its own accent colour.
+    const int kW = S (112), kGap = S (22);
+    const int kTotal = 5 * kW + 4 * kGap;
     const int kX = centre.getCentreX() - kTotal / 2;
     const auto placeKnob = [S, kX, kW, kGap, cy] (int index, juce::Label& label, juce::Slider& knob)
     {
@@ -488,16 +501,16 @@ void SonolumiClipperAudioProcessorEditor::resized()
         knob.setBounds (juce::Rectangle<int> (x, cy, kW, S (94)));
         label.setBounds (juce::Rectangle<int> (x, cy + S (94), kW, S (16)));
     };
-    placeKnob (0, ceilingLabel, ceilingSlider);
-    placeKnob (1, shapeLabel, shapeSlider);
-    placeKnob (2, stereoLabel, stereoSlider);
-    placeKnob (3, mixLabel, mixSlider);
+    placeKnob (0, oversamplingLabel, oversamplingSlider);
+    placeKnob (1, ceilingLabel, ceilingSlider);
+    placeKnob (2, mixLabel, mixSlider);
+    placeKnob (3, shapeLabel, shapeSlider);
+    placeKnob (4, stereoLabel, stereoSlider);
     cy += knobRowH + gap3;
 
-    // OVERSAMPLE / SATURATION menus: unlabelled, spread symmetrically along the base.
-    const int menuW = S (230);
-    oversamplingBox.setBounds (juce::Rectangle<int> (centre.getX() + S (24), cy, menuW, S (30)));
-    modeBox.setBounds (juce::Rectangle<int> (centre.getRight() - S (24) - menuW, cy, menuW, S (30)));
+    // SATURATION dropdown: compact and centred beneath the knobs.
+    modeBox.setBounds (juce::Rectangle<int> (centre.getCentreX() - S (90), cy, S (180), S (30)));
+    oversamplingBox.setBounds (juce::Rectangle<int> (0, 0, 0, 0));
     const auto screwSize = S (14);
     const std::array<juce::Point<int>, 8> screwPositions {
         juce::Point<int> { S (10), S (10) }, { getWidth() - S (24), S (10) },

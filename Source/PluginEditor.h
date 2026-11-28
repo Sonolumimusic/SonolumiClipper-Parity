@@ -40,7 +40,8 @@ private:
     StatsPanel inputStats;
     StatsPanel outputStats;
 
-    SonolumiSlider inputKnob, outputKnob, ceilingSlider, shapeSlider, stereoSlider, mixSlider;
+    SonolumiSlider inputKnob, outputKnob, oversamplingSlider, ceilingSlider, shapeSlider,
+                   mixSlider, stereoSlider;
     juce::Label inputLabel, outputLabel, ceilingLabel, shapeLabel, stereoLabel, mixLabel;
     juce::Label modeLabel, oversamplingLabel;
     juce::Label crossoverHint;
@@ -67,7 +68,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> stereoAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> mixAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> oversamplingAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> oversamplingAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> msAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> deltaAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> linkAttachment;

@@ -391,6 +391,7 @@ void SonolumiClipperAudioProcessor::parameterChanged (const juce::String& parame
         linkTrimDb = linkEngaged
             ? getParameterValue (params::input) + getParameterValue (params::output)
             : 0.0f;
+        linkOutputChanged = false;
         triggerAsyncUpdate();
         return;
     }
@@ -400,11 +401,16 @@ void SonolumiClipperAudioProcessor::parameterChanged (const juce::String& parame
 
     if (parameterID == params::input)
     {
+        // The user moved INPUT: mirror the change onto OUTPUT.
+        linkOutputChanged = false;
         triggerAsyncUpdate();
     }
-    else if (parameterID == params::output && ! updatingLink)
+    else if (parameterID == params::output)
     {
-        linkTrimDb = getParameterValue (params::input) + newValue;
+        // The user moved OUTPUT: mirror the change onto INPUT. The trim stays
+        // constant so INPUT moves by the opposite amount, just like OUTPUT does.
+        linkOutputChanged = true;
+        triggerAsyncUpdate();
     }
 }
 
@@ -413,16 +419,28 @@ void SonolumiClipperAudioProcessor::applyLinkCompensation()
     if (! linkEngaged || updatingLink)
         return;
 
-    const auto inputDb = getParameterValue (params::input);
-    const auto targetOutput = juce::jlimit (-24.0f, 24.0f, linkTrimDb - inputDb);
-    const auto currentOutput = getParameterValue (params::output);
+    if (linkOutputChanged)
+    {
+        const auto outputDb = getParameterValue (params::output);
+        const auto targetInput = juce::jlimit (-24.0f, 24.0f, linkTrimDb - outputDb);
+        if (std::abs (targetInput - getParameterValue (params::input)) < 0.01f)
+            return;
 
-    if (std::abs (targetOutput - currentOutput) < 0.01f)
-        return;
+        updatingLink = true;
+        setParameterValue (params::input, targetInput);
+        updatingLink = false;
+    }
+    else
+    {
+        const auto inputDb = getParameterValue (params::input);
+        const auto targetOutput = juce::jlimit (-24.0f, 24.0f, linkTrimDb - inputDb);
+        if (std::abs (targetOutput - getParameterValue (params::output)) < 0.01f)
+            return;
 
-    updatingLink = true;
-    setParameterValue (params::output, targetOutput);
-    updatingLink = false;
+        updatingLink = true;
+        setParameterValue (params::output, targetOutput);
+        updatingLink = false;
+    }
 }
 
 void SonolumiClipperAudioProcessor::toggleAB()
