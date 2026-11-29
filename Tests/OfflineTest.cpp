@@ -197,7 +197,8 @@ void sine (juce::AudioBuffer<float>& b, int pos, double freq, float amp, int cha
 
 void testCeiling()
 {
-    const std::array<int, 10> modes { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+    // Skip TRANSPARENT (index 0): by design it does not limit the ceiling.
+    const std::array<int, 10> modes { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
     float worst = -1000.0f;
     int worstMode = 0;
 

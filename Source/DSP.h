@@ -370,13 +370,25 @@ public:
         // oversampled stage clips half a dB below the ceiling so the
         // reconstruction ringing lands underneath it; this hard clamp is only
         // a last-resort safety net and rarely engages.
-        const auto ceilingLinear = juce::jmax (0.001f, juce::Decibels::decibelsToGain (p.ceilingDb));
-
-        for (int c = 0; c < ch; ++c)
+        const auto globalMode = (ClipMode) juce::jlimit (0, numClipModes - 1, (int) p.mode);
+        bool anyClipping = globalMode != ClipMode::transparent;
+        if (p.multiband != 0 && ! anyClipping)
         {
-            auto* data = buffer.getWritePointer (c);
-            for (int i = 0; i < n; ++i)
-                data[i] = juce::jlimit (-ceilingLinear, ceilingLinear, data[i]);
+            for (int band = 0; band < maxBands; ++band)
+                if ((ClipMode) juce::jlimit (0, numClipModes - 1, p.bandModes[(size_t) band])
+                    != ClipMode::transparent)
+                    anyClipping = true;
+        }
+
+        if (anyClipping)
+        {
+            const auto ceilingLinear = juce::jmax (0.001f, juce::Decibels::decibelsToGain (p.ceilingDb));
+            for (int c = 0; c < ch; ++c)
+            {
+                auto* data = buffer.getWritePointer (c);
+                for (int i = 0; i < n; ++i)
+                    data[i] = juce::jlimit (-ceilingLinear, ceilingLinear, data[i]);
+            }
         }
 
         float wetPeak = 0.0f;
@@ -612,12 +624,25 @@ private:
                 d.prepare (sampleRate * (double) factor);
         }
 
+        const auto globalMode = (ClipMode) juce::jlimit (0, numClipModes - 1, (int) p.mode);
+        bool anyClipping = globalMode != ClipMode::transparent;
+        if (p.multiband != 0 && ! anyClipping)
+        {
+            for (int band = 0; band < maxBands; ++band)
+                if ((ClipMode) juce::jlimit (0, numClipModes - 1, p.bandModes[(size_t) band])
+                    != ClipMode::transparent)
+                    anyClipping = true;
+        }
+
         for (int c = 0; c < channels; ++c)
         {
             auto* data = block.getChannelPointer ((size_t) c);
             auto& dc = outputDcBlockers[(size_t) c];
             for (int i = 0; i < n; ++i)
-                data[i] = juce::jlimit (-threshold, threshold, dc.process (data[i]));
+            {
+                const float v = dc.process (data[i]);
+                data[i] = anyClipping ? juce::jlimit (-threshold, threshold, v) : v;
+            }
         }
     }
 
@@ -631,12 +656,17 @@ private:
         const auto n = (int) block.getNumSamples();
         const auto shapeAmount = juce::jlimit (0.0f, 1.0f, shape * 0.01f);
         const auto scale = threshold * bandGain;
+        const bool transparent = mode == ClipMode::transparent;
 
         for (int c = 0; c < channels; ++c)
         {
             auto* data = block.getChannelPointer ((size_t) c);
             for (int i = 0; i < n; ++i)
-                data[i] = clipSample (data[i] / threshold, mode, shapeAmount) * scale;
+            {
+                // TRANSPARENT applies gain but no curve and no clipping at all.
+                data[i] = transparent ? data[i] * bandGain
+                                      : clipSample (data[i] / threshold, mode, shapeAmount) * scale;
+            }
         }
     }
 

@@ -35,7 +35,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         juce::ParameterID { stereo, 1 }, "Stereo", stereoRange, 100.0f));
 
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { mode, 1 }, "Mode", getClipModeNames(), 1));
+        juce::ParameterID { mode, 1 }, "Mode", getClipModeNames(), 0));
 
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { oversampling, 1 }, "Oversampling",
@@ -81,7 +81,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
 
         layout.add (std::make_unique<juce::AudioParameterChoice> (
             juce::ParameterID { modeId, 1 }, "Band " + number + " Mode",
-            modeNames, band == 1 ? 1 : (band == 2 ? 2 : 0)));
+            modeNames, 0));
 
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { gainId, 1 }, "Band " + number + " Gain",

@@ -154,8 +154,10 @@ int main()
     {
         ClipParameters p; p.inputDb = inDb; p.outputDb = outDb; p.ceilingDb = -1.0f;
         p.mode = 1; p.oversampling = 2; p.multiband = 1; p.shape = 100.0f; p.mix = 100.0f; p.stereo = 100.0f;
+        std::printf ("DBGMODE p.mode=%d transparent=%d num=%d\n", p.mode, (int) ClipMode::transparent, numClipModes);
         ClipperEngine e; e.prepare (sr, block, 1); e.reset();
-        juce::AudioBuffer<float> b (1, block);
+        juce::AudioBuffer<float> b (1, block); b.clear();
+        for (int i = 0; i < 32; ++i) e.process (b, p);
         b.clear();
         for (int i = 0; i < 32; ++i) e.process (b, p);
         double peak = 0;
@@ -171,6 +173,31 @@ int main()
     };
     checkMute ("input -24 dB", -24.0f, 0.0f);
     checkMute ("output -24 dB", 0.0f, -24.0f);
+
+    // TRANSPARENT must pass signals above the ceiling without limiting them.
+    {
+        ClipParameters p; p.inputDb = 0.f; p.outputDb = 0.f; p.ceilingDb = -1.f;
+        p.mode = (int) ClipMode::transparent; p.oversampling = 0; p.multiband = 0;
+        p.shape = 100.f; p.mix = 100.f; p.stereo = 100.f;
+        p.bandModes = { (int) ClipMode::transparent, (int) ClipMode::transparent,
+                        (int) ClipMode::transparent, (int) ClipMode::transparent };
+        ClipperEngine e; e.prepare (sr, block, 1); e.reset();
+        juce::AudioBuffer<float> b (1, block); b.clear();
+        for (int i = 0; i < 64; ++i) e.process (b, p);
+        float peak = 0.f;
+        for (int s = 0; s < N; s += block)
+        {
+            const int n = (int) std::min ((size_t) block, (size_t) (N - s));
+            b.clear();
+            for (int i = 0; i < n; ++i)
+                b.setSample (0, i, 1.6f * std::sin (6.28318 * 220.0 * (s + i) / sr));
+            e.process (b, p);
+            for (int i = 0; i < n; ++i)
+                if (s + i > 2048) peak = std::max (peak, std::abs (b.getSample (0, i)));
+        }
+        std::printf ("TRANSPARENT CHECK  peak=%.4f  %s\n", peak,
+                     peak > 1.2f ? "UNCLIPPED" : "LIMITED");
+    }
     std::printf ("\nMATRIX_CSV\n");
     std::printf ("Material;Processor;Peak(dBFS);RMS(dBFS);Crest;HF>18k(%);Clipped(%)\n");
     for (auto& r : rows)

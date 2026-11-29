@@ -9,7 +9,8 @@ namespace sonolumi
 
 enum class ClipMode : int
 {
-    hard = 0,
+    transparent = 0,
+    hard,
     smooth,
     crisp,
     tube,
@@ -26,7 +27,7 @@ inline constexpr int numClipModes = static_cast<int> (ClipMode::numModes);
 
 inline juce::StringArray getClipModeNames()
 {
-    return { "HARD", "SMOOTH", "CRISP", "TUBE", "TAPE",
+    return { "TRANSPARENT", "HARD", "SMOOTH", "CRISP", "TUBE", "TAPE",
              "GERMANIUM", "SILICON", "BROKEN SPEAKER", "GUITAR AMP", "SOFT PRO" };
 }
 
@@ -56,6 +57,9 @@ inline float clipShape (float x, ClipMode mode) noexcept
 {
     switch (mode)
     {
+        case ClipMode::transparent:
+            return x;
+
         case ClipMode::hard:
             return clampUnit (x);
 
@@ -127,6 +131,9 @@ inline float clipShape (float x, ClipMode mode) noexcept
 /** Blends between a hard clip and the selected curve. */
 inline float clipSample (float x, ClipMode mode, float shapeAmount) noexcept
 {
+    if (mode == ClipMode::transparent)
+        return x;
+
     const auto hard = clampUnit (x);
     const auto shaped = clipShape (x, mode);
     return hard + juce::jlimit (0.0f, 1.0f, shapeAmount) * (shaped - hard);

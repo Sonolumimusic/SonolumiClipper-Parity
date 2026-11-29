@@ -111,9 +111,14 @@ int main()
 
             if (std::strcmp (t.label, "Sonolumi Clipper") == 0)
             {
+                setParam (proc.get(), "Mode", "SMOOTH");
                 setParam (proc.get(), "Input", "9.0");
                 setParam (proc.get(), "Ceiling", "-1.0");
                 setParam (proc.get(), "4-Band", "On");
+                setParam (proc.get(), "Band 1 Mode", "HARD");
+                setParam (proc.get(), "Band 2 Mode", "SMOOTH");
+                setParam (proc.get(), "Band 3 Mode", "CRISP");
+                setParam (proc.get(), "Band 4 Mode", "HARD");
                 setParam (proc.get(), "Oversampling", "4x");
             }
             else if (std::strcmp (t.label, "SIR StandardCLIP") == 0)
