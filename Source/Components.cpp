@@ -169,12 +169,13 @@ void SonolumiLogo::paint (juce::Graphics& g)
 
     // The second O is a pure halo: an open ring of light when powered, a quiet
     // dark ring when off. No filled glass disc.
-    for (int i = 8; i >= 1; --i)
+    for (int i = 12; i >= 1; --i)
     {
-        const auto e = (float) i * juce::jmax (2.0f, oRadius * 0.16f);
-        g.setColour (cyan.withAlpha (powerOn ? 0.075f / (float) i : 0.012f / (float) i));
+        const auto e = (float) i * juce::jmax (3.0f, oRadius * 0.22f);
+        g.setColour (cyan.withAlpha (powerOn ? 0.115f / (float) i : 0.014f / (float) i));
         g.drawEllipse (oCentre.x - oRadius - e, oCentre.y - oRadius - e,
-                       oRadius * 2.0f + e * 2.0f, oRadius * 2.0f + e * 2.0f, 1.6f);
+                       oRadius * 2.0f + e * 2.0f, oRadius * 2.0f + e * 2.0f,
+                       i < 4 ? 2.0f : 1.4f);
     }
 
     if (hovered)
@@ -196,7 +197,7 @@ void SonolumiLogo::paint (juce::Graphics& g)
                               oCentre.x + oRadius * 0.7f, oCentre.y + oRadius * 0.8f, false);
     g.setGradientFill (rim);
     g.drawEllipse (oCentre.x - oRadius, oCentre.y - oRadius, oRadius * 2.0f, oRadius * 2.0f,
-                   juce::jmax (2.0f, oRadius * 0.17f) * (powerOn ? 1.0f : 0.6f));
+                   juce::jmax (2.6f, oRadius * 0.21f) * (powerOn ? 1.0f : 0.6f));
     g.setColour (juce::Colours::white.withAlpha (powerOn ? 0.85f * (0.7f + 0.3f * pulse) : 0.20f));
     g.drawEllipse (oCentre.x - oRadius * 0.82f, oCentre.y - oRadius * 0.82f,
                     oRadius * 1.64f, oRadius * 1.64f, 1.0f);
@@ -448,6 +449,23 @@ void MainDisplay::mouseDown (const juce::MouseEvent& event)
     }
     draggingCrossover = crossoverAt (event.position);
     hoverCrossover = draggingCrossover;
+
+    if (draggingCrossover >= 0 && event.mods.isRightButtonDown())
+    {
+        static const juce::String names[3] = { "Low X-Over", "Mid X-Over", "High X-Over" };
+        static const float mins[3] = { 40.0f, 200.0f, 2000.0f };
+        static const float maxs[3] = { 500.0f, 2500.0f, 12000.0f };
+        const auto id = draggingCrossover == 0 ? params::crossover1
+                      : draggingCrossover == 1 ? params::crossover2 : params::crossover3;
+        const float current = rawValue (processor, id);
+        const int idx = draggingCrossover;
+        draggingCrossover = -1;
+        sonolumi::askExactValue (this, names[idx] + " (Hz)", current, mins[idx], maxs[idx],
+                                 [this, idx] (double v) { setCrossover (idx, (float) v); });
+        return;
+    }
+
+    crossoverDownPos = event.position;
     repaint();
 }
 
@@ -459,8 +477,15 @@ void MainDisplay::mouseDrag (const juce::MouseEvent& event)
     setCrossover (draggingCrossover, frequencyForX (event.position.x, lastPlot));
 }
 
-void MainDisplay::mouseUp (const juce::MouseEvent&)
+void MainDisplay::mouseUp (const juce::MouseEvent& event)
 {
+    // A plain left click restores the factory crossover; a drag keeps its value.
+    if (draggingCrossover >= 0 && ! event.mods.isRightButtonDown()
+        && event.position.getDistanceFrom (crossoverDownPos) < 4.0f)
+    {
+        static const float defaults[3] = { 120.0f, 800.0f, 5000.0f };
+        setCrossover (draggingCrossover, defaults[(size_t) draggingCrossover]);
+    }
     draggingCrossover = -1;
     repaint();
 }
@@ -702,9 +727,22 @@ void MainDisplay::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> plot)
     g.setColour (juce::Colours::white.withAlpha (0.55f));
     g.strokePath (outline, juce::PathStrokeType (0.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-    // Clipped (removed) frequency content, drawn in red alongside the live wave.
+    // Clipped content above the ceiling, coloured by EQ band.
     const auto ceilingDb = rawValue (processor, params::ceiling);
-    juce::Path clippedPath; bool clipStarted = false;
+    const auto cx1 = rawValue (processor, params::crossover1);
+    const auto cx2 = rawValue (processor, params::crossover2);
+    const auto cx3 = rawValue (processor, params::crossover3);
+    const auto bandFor = [&] (float f)
+    {
+        return f < cx1 ? 0 : (f < cx2 ? 1 : (f < cx3 ? 2 : 3));
+    };
+    const std::array<juce::Colour, 4> bandColours {
+        ui::cyan, ui::green, ui::orange, ui::purple
+    };
+
+    std::array<juce::Path, 4> clippedPaths;
+    std::array<bool, 4> clipStarted { false, false, false, false };
+
     for (int i = 0; i <= steps; ++i)
     {
         const auto t = (float) i / (float) steps;
@@ -713,23 +751,32 @@ void MainDisplay::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> plot)
         const auto b0 = juce::jlimit (0, bins - 1, (int) exact);
         const auto b1 = juce::jlimit (0, bins - 1, b0 + 1);
         const auto frac = juce::jlimit (0.0f, 1.0f, exact - (float) b0);
-        const auto mag = juce::jmax (1.0e-7f, clippedFftData[(size_t) b0] * (1.0f - frac) + clippedFftData[(size_t) b1] * frac);
+        const auto mag = juce::jmax (1.0e-7f, clippedFftData[(size_t) b0] * (1.0f - frac)
+                                              + clippedFftData[(size_t) b1] * frac);
         const auto db = juce::jlimit (-80.0f, 6.0f, 20.0f * std::log10 (mag / 256.0f));
-        if (db < ceilingDb - 24.0f) continue;
+        if (db < ceilingDb - 18.0f) continue;
+
         const auto y = juce::jmap (db, -80.0f, 6.0f, plot.getBottom(), plot.getY() + 4.0f);
         const auto x = plot.getX() + t * plot.getWidth();
-        if (! clipStarted) { clippedPath.startNewSubPath (x, y); clipStarted = true; }
-        else clippedPath.lineTo (x, y);
+        const auto band = (size_t) bandFor (freq);
+        if (! clipStarted[(size_t) band])
+        {
+            clippedPaths[(size_t) band].startNewSubPath (x, y);
+            clipStarted[(size_t) band] = true;
+        }
+        else clippedPaths[(size_t) band].lineTo (x, y);
     }
-    if (clipStarted)
+
+    for (size_t band = 0; band < 4; ++band)
     {
-        g.setColour (ui::red.withAlpha (0.20f));
-        g.strokePath (clippedPath, juce::PathStrokeType (8.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour (ui::red.withAlpha (0.90f));
-        g.strokePath (clippedPath, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        if (! clipStarted[(size_t) band]) continue;
+        const auto& colour = bandColours[(size_t) band];
+        g.setColour (colour.withAlpha (0.18f));
+        g.strokePath (clippedPaths[(size_t) band], juce::PathStrokeType (8.0f, juce::PathStrokeType::curved));
+        g.setColour (colour.withAlpha (0.95f));
+        g.strokePath (clippedPaths[(size_t) band], juce::PathStrokeType (1.8f, juce::PathStrokeType::curved));
     }
 }
-
 void MainDisplay::drawCeiling (juce::Graphics& g, juce::Rectangle<float> plot)
 {
     const auto gains = std::array<float, 4> {
@@ -885,7 +932,11 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     g.setFont (SonolumiLookAndFeel::monoFont (10.5f));
     g.setColour (ui::text);
     g.drawText ("OUTPUT WAVEFORM", title.removeFromLeft (160.0f), juce::Justification::centredLeft, false);
-    g.setColour (ui::purple); g.drawText ("CLIP / HOLD", title, juce::Justification::centredRight, false);
+    const auto outClipDb = juce::Decibels::gainToDecibels (
+        juce::jmax (1.0e-7f, processor.getEngine().getTruePeak()), -72.0f);
+    g.setColour (outClipDb > -0.2f ? ui::red : ui::purple);
+    g.drawText ("CLIP " + juce::String (outClipDb, 1) + " dB", title,
+                juce::Justification::centredRight, false);
     const auto plot = inner.reduced (1.0f);
     if (plot.getWidth() < 8.0f || plot.getHeight() < 8.0f)
         return;
@@ -1074,9 +1125,18 @@ void LedMeter::timerCallback()
     const auto peaks = input ? processor.getEngine().getInputPeaks()
                              : processor.getEngine().getOutputPeaks();
 
+    // The INPUT meter shows the drive reaching the clipper, so it must follow
+    // the INPUT knob. The OUTPUT meter is already post output-gain.
+    float inGain = 1.0f;
+    if (input)
+    {
+        const auto dbIn = rawValue (processor, params::input);
+        inGain = dbIn <= -23.9f ? 0.0f : juce::Decibels::decibelsToGain (dbIn);
+    }
+
     for (int ch = 0; ch < 2; ++ch)
     {
-        const auto db = juce::Decibels::gainToDecibels (peaks[(size_t) ch], -72.0f);
+        const auto db = juce::Decibels::gainToDecibels (peaks[(size_t) ch] * inGain, -72.0f);
         levelDb[(size_t) ch] = db > levelDb[(size_t) ch]
             ? db
             : juce::jmax (-72.0f, levelDb[(size_t) ch] - 0.9f);
@@ -1298,6 +1358,8 @@ BandStrip::BandStrip (SonolumiClipperAudioProcessor& p, int bandIndex)
     gainSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     gainSlider.setRange (-12.0, 12.0, 0.01);
     gainSlider.setDoubleClickReturnValue (true, 0.0);
+    gainSlider.setResetValue (0.0);
+    gainSlider.setName ("Band " + juce::String (band + 1) + " gain");
     addAndMakeVisible (gainSlider);
 
     muteButton.setClickingTogglesState (true);
@@ -1422,7 +1484,7 @@ void BandStrip::paint (juce::Graphics& g)
                 readout.removeFromLeft (readout.getWidth() * 0.55f),
                 juce::Justification::centredLeft, false);
     g.setColour (ui::orange.withAlpha (mbOn ? 0.95f : 0.4f));
-    g.drawText ("GR " + juce::String (grDb, 1), readout,
+    g.drawText ("GR " + juce::String (grDb, 1) + " dB", readout,
                 juce::Justification::centredRight, false);
 
     // One-line LED-style meter: cyan→green→orange→red by band level,
@@ -1486,16 +1548,11 @@ void LitButton::timerCallback() { const float target=(isDown()||getToggleState()
 InfoOverlay::InfoOverlay() { setInterceptsMouseClicks (true, true); }
 void InfoOverlay::show() { if (getParentComponent()) setBounds (getParentComponent()->getLocalBounds()); setVisible (true); toFront (true); grabKeyboardFocus(); }
 
-void MainDisplay::mouseDoubleClick (const juce::MouseEvent& event)
+void MainDisplay::mouseDoubleClick (const juce::MouseEvent&)
 {
-    const int idx = crossoverAt (event.position);
-    if (idx < 0) return;
-    static const juce::String names[3] = { "Low X-Over", "Mid X-Over", "High X-Over" };
-    static const float mins[3] = { 40.0f, 200.0f, 2000.0f };
-    static const float maxs[3] = { 500.0f, 2500.0f, 12000.0f };
-    const float current = rawValue (processor, idx==0?params::crossover1: idx==1?params::crossover2: params::crossover3);
-    sonolumi::askExactValue (this, names[idx] + " (Hz)", current, mins[idx], maxs[idx], [this, idx] (double v) { setCrossover (idx, (float) v); });
+    // Exact value entry is now on right-click; double-click does nothing.
 }
+
 void InfoOverlay::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colours::black.withAlpha (0.60f));

@@ -142,6 +142,7 @@ private:
     juce::Rectangle<float> lastPlot;
     int draggingCrossover = -1;
     int hoverCrossover = -1;
+    juce::Point<float> crossoverDownPos;
     std::array<juce::Rectangle<float>, 8> bandChipRects {};
 
     // Scrolling output-scope history (peak envelope per column).

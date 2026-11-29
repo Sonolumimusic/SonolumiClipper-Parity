@@ -36,8 +36,9 @@ inline void askExactValue (juce::Component* parent,
         true);
 }
 
-// juce::Slider that opens exact-value entry on double-click instead of
-// resetting to default. Value->light glow is drawn by SonolumiLookAndFeel.
+// juce::Slider with the console's mouse convention:
+//   left click (without dragging) restores the parameter's default value
+//   right click opens exact numeric entry
 struct SonolumiSlider : public juce::Slider
 {
     SonolumiSlider()
@@ -45,12 +46,30 @@ struct SonolumiSlider : public juce::Slider
         setDoubleClickReturnValue (false, 0.0);   // disable JUCE's reset-to-default
     }
 
-    void mouseDoubleClick (const juce::MouseEvent&) override
+    void setResetValue (double value) noexcept { resetValue = value; }
+    double getResetValue() const noexcept { return resetValue; }
+
+    void mouseDown (const juce::MouseEvent& event) override
     {
-        askExactValue (getParentComponent(), getName().isNotEmpty() ? getName() : "Value",
-                       getValue(), getMinimum(), getMaximum(),
-                       [this] (double v) { setValue (v, juce::sendNotificationSync); });
+        if (event.mods.isRightButtonDown())
+        {
+            askExactValue (getParentComponent(), getName().isNotEmpty() ? getName() : "Value",
+                           getValue(), getMinimum(), getMaximum(),
+                           [this] (double v) { setValue (v, juce::sendNotificationSync); });
+            return;
+        }
+        juce::Slider::mouseDown (event);
     }
+
+    void mouseUp (const juce::MouseEvent& event) override
+    {
+        juce::Slider::mouseUp (event);
+        if (! event.mods.isRightButtonDown() && event.getDistanceFromDragStart() < 4.0f)
+            setValue (resetValue, juce::sendNotificationSync);
+    }
+
+private:
+    double resetValue = 0.0;
 };
 
 } // namespace sonolumi

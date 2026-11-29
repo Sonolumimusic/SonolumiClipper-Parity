@@ -251,6 +251,21 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     bandAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
         processor.apvts, params::multiband, bandButton);
 
+    // Store each knob's factory default so a plain left click restores it.
+    const auto rememberDefault = [this] (juce::Slider& slider, const char* id)
+    {
+        if (auto* parameter = processor.apvts.getParameter (id))
+            if (auto* sonolumi = dynamic_cast<SonolumiSlider*> (&slider))
+                sonolumi->setResetValue (parameter->convertFrom0to1 (parameter->getDefaultValue()));
+    };
+    rememberDefault (inputKnob, params::input);
+    rememberDefault (outputKnob, params::output);
+    rememberDefault (oversamplingSlider, params::oversampling);
+    rememberDefault (ceilingSlider, params::ceiling);
+    rememberDefault (shapeSlider, params::shape);
+    rememberDefault (stereoSlider, params::stereo);
+    rememberDefault (mixSlider, params::mix);
+
     addAndMakeVisible (powerDimmer);
     powerDimmer.toFront (true);
     powerDimmer.setVisible (false);
