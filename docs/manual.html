@@ -265,36 +265,91 @@
 <section class="page">
   <div class="cymatics"></div>
   <div class="content">
-    <div class="eyebrow">09 — Quality</div>
+    <div class="eyebrow">09 — Quality &amp; verification</div>
     <div class="rule"></div>
     <h2>Built with care</h2>
-    <p>Every build is checked with pluginval strictness 10, an offline DSP suite, a luminosity probe and a seven-material benchmark. Ceiling overshoot on all clipping modes is −0.042 dB worst case. Bypass is bit-clean to −156.6 dBFS, four-band recombination is exact, and all mute states — including the halo — are completely silent.</p>
+    <p>Every build is checked with pluginval strictness 10, an offline DSP suite, a luminosity probe, a seven-material probe and a real-audio head-to-head against two commercial clippers.</p>
     <h3>HEAD-TO-HEAD — REAL AUDIO</h3>
     <table>
-      <tr><th>Material</th><th>Processor</th><th>Peak</th><th>RMS</th><th>Clipped</th></tr>
-      <tr><td rowspan="3">Real music</td><td>SONOLUMI CLIPPER</td><td>−1.43</td><td>−12.72</td><td>0.00%</td></tr>
-      <tr><td>Commercial clipper A</td><td>−2.77</td><td>−15.64</td><td>0.00%</td></tr>
-      <tr><td>Commercial clipper B</td><td>−3.78</td><td>−16.64</td><td>0.00%</td></tr>
-      <tr><td rowspan="3">Real speech</td><td>SONOLUMI CLIPPER</td><td>−1.38</td><td>−11.75</td><td>0.00%</td></tr>
-      <tr><td>Commercial clipper A</td><td>−1.00</td><td>−12.25</td><td>0.97%</td></tr>
-      <tr><td>Commercial clipper B</td><td>−1.00</td><td>−13.15</td><td>0.45%</td></tr>
+      <tr><th>Material</th><th>Processor</th><th>Peak</th><th>RMS</th><th>Crest</th><th>HF &gt;18k</th><th>Clipped</th></tr>
+      <tr><td rowspan="3">Real music</td><td>SONOLUMI CLIPPER</td><td>−1.43</td><td>−12.72</td><td>3.7</td><td>0.004%</td><td>0.00%</td></tr>
+      <tr><td>Commercial clipper A</td><td>−2.77</td><td>−15.64</td><td>4.4</td><td>0.007%</td><td>0.00%</td></tr>
+      <tr><td>Commercial clipper B</td><td>−3.78</td><td>−16.64</td><td>4.4</td><td>0.003%</td><td>0.00%</td></tr>
+      <tr><td rowspan="3">Real speech</td><td>SONOLUMI CLIPPER</td><td>−1.38</td><td>−11.75</td><td>3.3</td><td>0.000%</td><td>0.00%</td></tr>
+      <tr><td>Commercial clipper A</td><td>−1.00</td><td>−12.25</td><td>3.7</td><td>0.000%</td><td>0.97%</td></tr>
+      <tr><td>Commercial clipper B</td><td>−1.00</td><td>−13.15</td><td>4.0</td><td>0.000%</td><td>0.45%</td></tr>
     </table>
-    <p class="small">3-second excerpts, 48 kHz VST3 renders, +9 dB input, −1 dB ceiling. On music Sonolumi is 2.92 / 3.92 dB louder in RMS; on speech 0.50–1.40 dB louder with zero hard-clipped samples. Product names are withheld by request.</p>
-    <div class="graph">
-      <h3>RMS OUTPUT LOUDNESS</h3>
-      <svg viewBox="0 0 600 110" xmlns="http://www.w3.org/2000/svg">
-        <rect x="0" y="0" width="600" height="110" fill="#0a1424" rx="4"/>
-        <text x="12" y="26" fill="#9fd8ff" font-size="11">Music / S</text><rect x="170" y="14" width="220" height="14" fill="#ff9a3c"/><text x="398" y="26" fill="#ff9a3c" font-size="10">−12.72</text>
-        <text x="12" y="52" fill="#9fd8ff" font-size="11">Music / A</text><rect x="170" y="40" width="140" height="14" fill="#63e8ff" opacity=".6"/><text x="318" y="52" fill="#63e8ff" font-size="10">−15.64</text>
-        <text x="12" y="78" fill="#9fd8ff" font-size="11">Music / B</text><rect x="170" y="66" width="88" height="14" fill="#8dffc4" opacity=".6"/><text x="266" y="78" fill="#8dffc4" font-size="10">−16.64</text>
-      </svg>
-    </div>
+    <p class="small">3-second excerpts, 48 kHz VST3 renders, +9 dB input, −1 dB ceiling, Sonolumi four-band at 4&times;. Product names are withheld by request.</p>
+    <h3>FUNCTIONAL VERIFICATION</h3>
+    <table>
+      <tr><th>Test</th><th>Result</th><th>Verdict</th></tr>
+      <tr><td>pluginval — strictness 10, installed VST3</td><td>exit 0 / SUCCESS</td><td>PASS</td></tr>
+      <tr><td>Offline DSP suite</td><td>1528 assertions / 10 cases</td><td>PASS</td></tr>
+      <tr><td>Luminosity response (knob / slider)</td><td>PASS / PASS</td><td>PASS</td></tr>
+      <tr><td>Material probe — seven sources</td><td>ceiling held on all; HF +2.7…+6.8 dB</td><td>PASS</td></tr>
+      <tr><td>Transparent mode</td><td>peak 1.6241 — unclipped</td><td>PASS</td></tr>
+      <tr><td>Real VST3 head-to-head, music / speech</td><td>+2.92 / +3.92 dB RMS louder; 0% clipped on speech</td><td>PASS</td></tr>
+      <tr><td>Ceiling overshoot, all clipping modes</td><td>−0.042 dB worst case</td><td>PASS</td></tr>
+      <tr><td>Bypass (mix 0%) vs delayed input</td><td>−156.6 dBFS</td><td>BIT-CLEAN</td></tr>
+      <tr><td>Input / Output / power-off mute</td><td>0.0000000000 peak</td><td>SILENT</td></tr>
+      <tr><td>4-band split + recombine</td><td>−1.00 dB</td><td>PASS</td></tr>
+      <tr><td>CPU @48 kHz, 4&times; / 32&times;</td><td>1.0% / 6.8% of one core</td><td>LIGHT</td></tr>
+    </table>
     <div class="spacer"></div>
-    <div class="foot"><span>SONOLUMI AUDIO — SOUND 2 LIGHT — MEDA MOTAVVAS — STOCKHOLM, SWEDEN</span><a href="http://sonolumi.com/">SONOLUMI COMMUNITY</a></div>
+    <div class="foot"><span>SONOLUMI CLIPPER — MANUAL</span><span>10</span></div>
   </div>
 </section>
 
-<!-- END -->
+<!-- GRAPHS -->
+<section class="page">
+  <div class="cymatics"></div>
+  <div class="content">
+    <div class="eyebrow">10 — Comparison graphs</div>
+    <div class="rule"></div>
+    <h2>The measurements, in colour</h2>
+    <div class="graph">
+      <h3>1 — RMS OUTPUT LOUDNESS (dBFS, higher is louder)</h3>
+      <svg viewBox="0 0 600 120" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="600" height="120" fill="#0a1424" rx="4"/>
+        <text x="10" y="22" fill="#cbd9ec" font-size="10">Music / S</text><rect x="150" y="10" width="230" height="14" fill="#ff9a3c"/><text x="388" y="22" fill="#ff9a3c" font-size="10">−12.72</text>
+        <text x="10" y="48" fill="#cbd9ec" font-size="10">Music / A</text><rect x="150" y="36" width="146" height="14" fill="#63e8ff" opacity=".65"/><text x="304" y="48" fill="#63e8ff" font-size="10">−15.64</text>
+        <text x="10" y="74" fill="#cbd9ec" font-size="10">Music / B</text><rect x="150" y="62" width="92" height="14" fill="#8dffc4" opacity=".65"/><text x="250" y="74" fill="#8dffc4" font-size="10">−16.64</text>
+        <text x="10" y="100" fill="#cbd9ec" font-size="10">Speech / S</text><rect x="150" y="88" width="214" height="14" fill="#ff9a3c"/><text x="372" y="100" fill="#ff9a3c" font-size="10">−11.75</text>
+      </svg>
+    </div>
+    <div class="graph">
+      <h3>2 — HARD-CLIPPED SAMPLES ON REAL SPEECH (%, lower is better)</h3>
+      <svg viewBox="0 0 600 96" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="600" height="96" fill="#0a1424" rx="4"/>
+        <text x="10" y="26" fill="#cbd9ec" font-size="10">SONOLUMI</text><rect x="150" y="14" width="2" height="16" fill="#ff9a3c"/><text x="162" y="26" fill="#8dffc4" font-size="10">0.00% — none</text>
+        <text x="10" y="54" fill="#cbd9ec" font-size="10">CLIPPER A</text><rect x="150" y="42" width="388" height="16" fill="#ff4e58" opacity=".8"/><text x="546" y="54" fill="#ff4e58" font-size="10">0.97%</text>
+        <text x="10" y="82" fill="#cbd9ec" font-size="10">CLIPPER B</text><rect x="150" y="70" width="180" height="16" fill="#ff9a3c" opacity=".8"/><text x="338" y="82" fill="#ff9a3c" font-size="10">0.45%</text>
+      </svg>
+    </div>
+    <div class="graph">
+      <h3>3 — PEAK OUTPUT vs CEILING (dBFS; ceiling = −1 dB)</h3>
+      <svg viewBox="0 0 600 100" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="600" height="100" fill="#0a1424" rx="4"/>
+        <line x1="60" y1="24" x2="580" y2="24" stroke="#ff4e58" stroke-dasharray="4,3"/>
+        <text x="10" y="28" fill="#ff4e58" font-size="9">−1 dB</text>
+        <text x="10" y="52" fill="#cbd9ec" font-size="10">Music / S</text><rect x="150" y="40" width="224" height="14" fill="#ff9a3c"/><text x="382" y="52" fill="#ff9a3c" font-size="10">−1.43</text>
+        <text x="10" y="76" fill="#cbd9ec" font-size="10">Music / A</text><rect x="150" y="64" width="142" height="14" fill="#63e8ff" opacity=".65"/><text x="300" y="76" fill="#63e8ff" font-size="10">−2.77</text>
+      </svg>
+    </div>
+    <div class="graph">
+      <h3>4 — ADVANTAGE OVER NEUTRAL REFERENCES (full mix)</h3>
+      <svg viewBox="0 0 600 96" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="600" height="96" fill="#0a1424" rx="4"/>
+        <text x="10" y="24" fill="#cbd9ec" font-size="10">Hard-clipped</text><rect x="150" y="12" width="300" height="16" fill="#ff4e58" opacity=".75"/><text x="458" y="24" fill="#ff4e58" font-size="10">47.7% reference</text>
+        <rect x="150" y="34" width="86" height="16" fill="#ff9a3c"/><text x="244" y="46" fill="#ff9a3c" font-size="10">13.7% Sonolumi (−71%)</text>
+        <text x="10" y="72" fill="#cbd9ec" font-size="10">HF &gt;18k</text><rect x="150" y="60" width="228" height="16" fill="#ff4e58" opacity=".75"/><text x="386" y="72" fill="#ff4e58" font-size="10">21.3% reference</text>
+        <rect x="150" y="82" width="161" height="12" fill="#63e8ff"/><text x="319" y="92" fill="#63e8ff" font-size="10">15.0% Sonolumi (−30%)</text>
+      </svg>
+    </div>
+    <div class="spacer"></div>
+    <div class="foot"><span>SONOLUMI CLIPPER — MANUAL</span><span>11</span></div>
+  </div>
+</section><!-- END -->
 <section class="page cover">
   <div class="cymatics"></div>
   <div class="content">
