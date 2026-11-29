@@ -1,11 +1,12 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><style>
-@page { size: A4; margin: 16mm; }
+@page { size: A4; margin: 0; }
 * { box-sizing:border-box; }
 html,body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 body {
   counter-reset:sec;
   font-family:'Segoe UI Light','Segoe UI',Arial,sans-serif; font-weight:300;
-  color:#c6d5e5; background:#0a1017; margin:0 auto; max-width:165mm;
+  color:#c6d5e5; margin:0; padding:16mm 16mm 18mm; min-height:297mm;
+  background:linear-gradient(160deg,#0d1620 0%,#0a1017 45%,#070c12 100%);
   font-size:9.4pt; line-height:1.72; position:relative;
 }
 body::before {
@@ -15,8 +16,12 @@ body::before {
 }
 .cover { text-align:center; padding-top:38mm; position:relative; min-height:230mm; }
 .cover .brand { color:#8fb4d4; letter-spacing:9px; font-size:9px; }
-.cover h1 { font-size:44px; font-weight:200; letter-spacing:12px; color:#f2f8ff;
-            text-shadow:0 0 30px rgba(130,200,255,.22); margin:22px 0 10px; }
+.cover h1 { font-size:40px; font-weight:200; letter-spacing:12px; color:#f2f8ff;
+            text-shadow:0 0 30px rgba(130,200,255,.22); margin:22px 0 4px; }
+.cover .halo { color:#cdefff;
+   text-shadow:0 0 8px rgba(159,216,255,.9), 0 0 20px rgba(120,205,255,.75),
+               0 0 42px rgba(90,180,255,.45), 0 0 70px rgba(70,160,255,.25); }
+.cover .product { color:#8fb4d4; letter-spacing:9px; font-size:12px; margin:6px 0 14px; }
 .cover .phil { color:#9fd8ff; letter-spacing:10px; font-size:10px; }
 .cover .rule { width:70%; height:1px; margin:22px auto;
                background:linear-gradient(90deg,transparent,#7fa8cf,transparent); }
@@ -63,7 +68,8 @@ thead { display:table-header-group; }
 <div class="cover">
 <div class="sigil">∿ &nbsp; ◉ &nbsp; ∿</div>
 <div class="brand">SONOLUMI AUDIO</div><div class="rule"></div>
-<h1>CLIPPER</h1>
+<h1>SON<span class="halo">O</span>LUMI</h1>
+<div class="product">CLIPPER</div>
 <div class="phil">SOUND 2 LIGHT</div>
 <div class="rule"></div>
 <div class="who">A MASTERING CLIPPER · STOCKHOLM, SWEDEN · VERSION 1.0.0</div>
@@ -153,6 +159,8 @@ thead { display:table-header-group; }
 <h2>QUALITY &amp; MEASURED PERFORMANCE</h2>
 <p>Every build is validated with pluginval strictness 10, an offline DSP probe, a benchmark against neutral mathematical reference clippers and a real-audio head-to-head against two commercial clippers. Across seven synthetic material types at +9 dB input, output peak never exceeded the −1 dB ceiling. Bypass is bit-clean to −156.6 dBFS, 4-band recombination is exact, and CPU use is 1.0% at 4&times; on one core.</p>
 
+<div class="page"></div>
+<div class="nobreak">
 <h3>HEAD-TO-HEAD — REAL AUDIO</h3>
 <table>
 <tr><th>Material</th><th>Processor</th><th>Peak</th><th>RMS</th><th>Crest</th><th>HF &gt;18k</th><th>Clipped</th></tr>
@@ -163,6 +171,7 @@ thead { display:table-header-group; }
 <tr><td>Commercial clipper A</td><td>−1.00</td><td>−12.25</td><td>3.7</td><td>0.000%</td><td class="c">0.97%</td></tr>
 <tr><td>Commercial clipper B</td><td>−1.00</td><td>−13.15</td><td>4.0</td><td>0.000%</td><td class="c">0.45%</td></tr>
 </table>
+</div>
 <p class="note">3-second excerpts, 48 kHz VST3 renders, nominal +9 dB input and −1 dB ceiling; Sonolumi 4-band on at 4&times;. Product names are withheld as requested. On music, Sonolumi delivered <b>2.92 dB more RMS loudness than A</b> and <b>3.92 dB more than B</b>. On speech it was <b>0.50–1.40 dB louder</b> with <b>zero hard-clipped samples</b>.</p>
 
 <div class="graph"><h3>GRAPH 1 — RMS OUTPUT LOUDNESS (dBFS, higher is louder)</h3>
