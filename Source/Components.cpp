@@ -932,8 +932,16 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     g.setFont (SonolumiLookAndFeel::monoFont (10.5f));
     g.setColour (ui::text);
     g.drawText ("OUTPUT WAVEFORM", title.removeFromLeft (160.0f), juce::Justification::centredLeft, false);
+
+    const auto& engine = processor.getEngine();
+    const auto grDb = juce::jmax (0.0f, engine.getGainReduction());
+    auto grArea = title.removeFromLeft (title.getWidth() * 0.5f);
+    g.setColour (ui::orange.withAlpha (0.95f));
+    g.drawText ("GR " + juce::String (grDb, 1) + " dB", grArea,
+                juce::Justification::centredLeft, false);
+
     const auto outClipDb = juce::Decibels::gainToDecibels (
-        juce::jmax (1.0e-7f, processor.getEngine().getTruePeak()), -72.0f);
+        juce::jmax (1.0e-7f, engine.getTruePeak()), -72.0f);
     g.setColour (outClipDb > -0.2f ? ui::red : ui::purple);
     g.drawText ("CLIP " + juce::String (outClipDb, 1) + " dB", title,
                 juce::Justification::centredRight, false);
@@ -1457,17 +1465,22 @@ void BandStrip::paint (juce::Graphics& g)
 
     auto inner = r.reduced (8.0f, 6.0f);
 
-    // Header: BAND label + gain value.
+    // Header: BAND label, its gain, and its gain reduction in dB.
     auto header = inner.removeFromTop (18.0f);
-    g.setFont (SonolumiLookAndFeel::monoFont (11.0f));
+    g.setFont (SonolumiLookAndFeel::monoFont (10.0f));
     g.setColour (ui::cyan.withAlpha (mbOn ? 0.95f : 0.5f));
     g.drawText ("BAND " + juce::String (band + 1),
-                header.removeFromLeft (header.getWidth() * 0.48f),
+                header.removeFromLeft (header.getWidth() * 0.32f),
                 juce::Justification::centredLeft, false);
+    auto grArea = header.removeFromRight (header.getWidth() * 0.42f);
+
     const auto gainId = juce::String ("bandGain") + juce::String (band + 1);
     const auto gain = rawValue (processor, gainId.toRawUTF8());
     g.setColour (ui::orange.withAlpha (mbOn ? 0.95f : 0.5f));
     g.drawText (juce::String (gain, 1) + " dB", header,
+                juce::Justification::centred, false);
+    g.setColour (ui::red.withAlpha (mbOn ? 0.95f : 0.4f));
+    g.drawText ("GR " + juce::String (grDb, 1) + " dB", grArea,
                 juce::Justification::centredRight, false);
 
     // Components reserved by resized(): mode box, gap, gain slider.
