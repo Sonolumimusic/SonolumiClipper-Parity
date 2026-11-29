@@ -5,7 +5,7 @@ html,body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 body {
   counter-reset:sec;
   font-family:'Segoe UI Light','Segoe UI',Arial,sans-serif; font-weight:300;
-  color:#c6d5e5; margin:0; padding:16mm 16mm 18mm; min-height:297mm;
+  color:#c6d5e5; margin:0; padding:24mm 22mm 20mm; min-height:297mm;
   background:linear-gradient(160deg,#0d1620 0%,#0a1017 45%,#070c12 100%);
   font-size:9.4pt; line-height:1.72; position:relative;
 }
@@ -21,6 +21,7 @@ body::before {
 .cover .halo { color:#cdefff;
    text-shadow:0 0 8px rgba(159,216,255,.9), 0 0 20px rgba(120,205,255,.75),
                0 0 42px rgba(90,180,255,.45), 0 0 70px rgba(70,160,255,.25); }
+.cover .audio { font-size:0.42em; letter-spacing:6px; color:#9fd8ff; vertical-align:6px; }
 .cover .product { color:#8fb4d4; letter-spacing:9px; font-size:12px; margin:6px 0 14px; }
 .cover .phil { color:#9fd8ff; letter-spacing:10px; font-size:10px; }
 .cover .rule { width:70%; height:1px; margin:22px auto;
@@ -59,16 +60,23 @@ tr:nth-child(even) td { background:rgba(255,255,255,.018); }
         padding-top:7px; display:flex; justify-content:space-between;
         font-size:7.5px; letter-spacing:2px; color:#6f8796; }
 .foot::before { content:none; }
+.running-foot { position:fixed; left:22mm; right:22mm; bottom:11mm;
+  border-top:1px solid rgba(126,170,210,.2); padding-top:5px;
+  display:flex; justify-content:space-between;
+  font-size:7.2px; letter-spacing:2.2px; color:#6f8796; }
+.endpage .endline, .endpage .endnote, .endpage p { text-align:center; }
+.endpage .endmark { max-width:120mm; margin:6mm auto 0; }
 img { display:block; margin-top:10px; }
 .graph { page-break-inside:avoid; break-inside:avoid; margin:12px 0 18px; }
 tr { page-break-inside:avoid; break-inside:avoid; }
 .nobreak { page-break-inside:avoid; break-inside:avoid; }
 thead { display:table-header-group; }
 </style></head><body>
+<div class="running-foot"><span>SONOLUMI CLIPPER — MANUAL</span><span>SEE SOUND. HEAR LIGHT.</span></div>
 <div class="cover">
 <div class="sigil">∿ &nbsp; ◉ &nbsp; ∿</div>
 <div class="brand">SONOLUMI AUDIO</div><div class="rule"></div>
-<h1>SON<span class="halo">O</span>LUMI</h1>
+<h1>SON<span class="halo">O</span>LUMI <span class="audio">AUDIO</span></h1>
 <div class="product">CLIPPER</div>
 <div class="phil">SOUND 2 LIGHT</div>
 <div class="rule"></div>
@@ -258,4 +266,19 @@ thead { display:table-header-group; }
 </table>
 <p class="note">Full methodology, all tables and the neutral-reference benchmark are in the separate <i>Quality Matrix</i> document.</p>
 <div class="foot">SONOLUMI AUDIO · SOUND 2 LIGHT · MEDA MOTAVVAS · STOCKHOLM, SWEDEN</div>
+</div>
+
+<div class="cover page endpage">
+<div class="endmark">
+<div class="sigil">∿ &nbsp; ◉ &nbsp; ∿</div>
+<div class="brand">SONOLUMI AUDIO</div>
+<h1>SON<span class="halo">O</span>LUMI <span class="audio">AUDIO</span></h1>
+<div class="product">CLIPPER</div>
+<div class="phil">SOUND 2 LIGHT</div>
+<div class="rule"></div>
+<p class="endline">See sound. Hear light.</p>
+<p class="endnote">Made in Stockholm, Sweden · Version 1.0.0<br>A guide by Sonolumi Audio · Meda Motavvas</p>
+</div>
+<div class="foot"><span>SONOLUMI AUDIO</span><span>www.sonolumi.com</span></div>
+</div>
 </body></html>
