@@ -40,10 +40,10 @@ p { margin:8px 0; text-align:left; color:#bacbdb; }
 .cols { display:flex; gap:12mm; margin:10px 0 16px; }
 .cols > div { flex:1; }
 .cols p { margin-top:4px; }
-table { width:100%; border-collapse:collapse; margin:10px 0 16px; font-size:7.6pt; }
+table { width:100%; border-collapse:collapse; margin:10px 0 16px; font-size:7.2pt; line-height:1.45; }
 th { color:#9fd8ff; font-weight:400; letter-spacing:1px; text-align:left;
-     padding:5px 7px; border-bottom:1px solid #6f93b5; background:transparent; }
-td { padding:5px 7px; vertical-align:top; border-bottom:1px solid rgba(126,170,210,.14); }
+     padding:3px 5px; border-bottom:1px solid #6f93b5; background:transparent; }
+td { padding:3px 5px; vertical-align:top; border-bottom:1px solid rgba(126,170,210,.14); }
 tr:nth-child(even) td { background:rgba(255,255,255,.018); }
 .c { color:#ffb36b; } .g { color:#8dffc4; } .b { color:#9fd8ff; }
 .bio { background:rgba(255,255,255,.03); border-left:1px solid #63e8ff;
@@ -55,6 +55,10 @@ tr:nth-child(even) td { background:rgba(255,255,255,.018); }
         font-size:7.5px; letter-spacing:2px; color:#6f8796; }
 .foot::before { content:none; }
 img { display:block; margin-top:10px; }
+.graph { page-break-inside:avoid; break-inside:avoid; margin:12px 0 18px; }
+tr { page-break-inside:avoid; break-inside:avoid; }
+.nobreak { page-break-inside:avoid; break-inside:avoid; }
+thead { display:table-header-group; }
 </style></head><body>
 <div class="cover">
 <div class="sigil">∿ &nbsp; ◉ &nbsp; ∿</div>
@@ -84,7 +88,7 @@ img { display:block; margin-top:10px; }
 <p><span class="c">Eleven original clipping curves, including a true TRANSPARENT bypass</span> from HARD to SOFT PRO; <span class="b">four-band processing</span> with crossover dividers you can drag or type; <span class="g">M/S, DELTA, bidirectional LINK and A/B</span>; five colour-coded centre knobs with a larger MIX in the middle; oversampling to 32&times;; a live level + gain-reduction meter under every band; and a waveform that holds clipped peaks in red until the next hit. The whole console glows with the value you dial in, and dims when you switch the SONOLUMI logo off — sound to light, in the studio.</p>
 </div>
 
-<div class="page">
+<div class="nobreak">
 <h2>GETTING STARTED</h2>
 <ol>
 <li>Load the VST3 / AU / CLAP in your DAW. The standalone application also runs by itself.</li>
@@ -96,6 +100,9 @@ img { display:block; margin-top:10px; }
 <li>Click the SONOLUMI logo to switch the instrument on or off; when off, the whole console dims. Click the SONOLUMI AUDIO placquet for a quick guide.</li>
 <li>Left-click a knob or crossover to restore its factory value. Right-click it to enter an exact value.</li>
 </ol>
+</div>
+
+<div>
 <h2>THE CONSOLE, SECTION BY SECTION</h2>
 <table>
 <tr><th>Control</th><th>Range</th><th>What it does</th></tr>
@@ -158,7 +165,7 @@ img { display:block; margin-top:10px; }
 </table>
 <p class="note">3-second excerpts, 48 kHz VST3 renders, nominal +9 dB input and −1 dB ceiling; Sonolumi 4-band on at 4&times;. Product names are withheld as requested. On music, Sonolumi delivered <b>2.92 dB more RMS loudness than A</b> and <b>3.92 dB more than B</b>. On speech it was <b>0.50–1.40 dB louder</b> with <b>zero hard-clipped samples</b>.</p>
 
-<h3>GRAPH 1 — RMS OUTPUT LOUDNESS (dBFS, higher is louder)</h3>
+<div class="graph"><h3>GRAPH 1 — RMS OUTPUT LOUDNESS (dBFS, higher is louder)</h3>
 <svg width="600" height="185" viewBox="0 0 600 185" xmlns="http://www.w3.org/2000/svg">
 <rect x="0" y="0" width="600" height="185" fill="#121920" rx="6"/>
 <line x1="70" y1="20" x2="70" y2="155" stroke="#2b333d"/>
@@ -181,9 +188,9 @@ img { display:block; margin-top:10px; }
 <text x="450" y="30" fill="#ff9a3c" font-size="10">SONOLUMI</text>
 <text x="450" y="48" fill="#63e8ff" font-size="10">CLIPPER A</text>
 <text x="450" y="66" fill="#8dffc4" font-size="10">CLIPPER B</text>
-</svg>
+</svg></div>
 
-<h3>GRAPH 2 — HARD-CLIPPED SAMPLES ON REAL SPEECH (%, lower is better)</h3>
+<div class="graph"><h3>GRAPH 2 — HARD-CLIPPED SAMPLES ON REAL SPEECH (%, lower is better)</h3>
 <svg width="600" height="115" viewBox="0 0 600 115" xmlns="http://www.w3.org/2000/svg">
 <rect x="0" y="0" width="600" height="115" fill="#121920" rx="6"/>
 <line x1="120" y1="10" x2="120" y2="95" stroke="#2b333d"/>
@@ -197,9 +204,9 @@ img { display:block; margin-top:10px; }
 <text x="10" y="89" fill="#dbe9f2" font-size="11">CLIPPER B</text>
 <rect x="120" y="72" width="180" height="16" fill="#ff9a3c" opacity="0.8"/>
 <text x="307" y="85" fill="#ff9a3c" font-size="10">0.45%</text>
-</svg>
+</svg></div>
 
-<h3>GRAPH 3 — PEAK OUTPUT vs CEILING (dBFS; ceiling = −1 dB)</h3>
+<div class="graph"><h3>GRAPH 3 — PEAK OUTPUT vs CEILING (dBFS; ceiling = −1 dB)</h3>
 <svg width="600" height="130" viewBox="0 0 600 130" xmlns="http://www.w3.org/2000/svg">
 <rect x="0" y="0" width="600" height="130" fill="#121920" rx="6"/>
 <line x1="60" y1="10" x2="60" y2="112" stroke="#2b333d"/>
@@ -212,9 +219,9 @@ img { display:block; margin-top:10px; }
 <text x="70" y="76" fill="#dbe9f2" font-size="10">Music / A</text><rect x="170" y="66" width="142" height="14" fill="#63e8ff" opacity="0.6"/><text x="318" y="77" fill="#63e8ff" font-size="9">-2.77</text>
 <text x="70" y="96" fill="#dbe9f2" font-size="10">Music / B</text><rect x="170" y="86" width="89" height="14" fill="#8dffc4" opacity="0.6"/><text x="265" y="97" fill="#8dffc4" font-size="9">-3.78</text>
 <text x="420" y="56" fill="#8dffc4" font-size="9">more headroom to the right</text>
-</svg>
+</svg></div>
 
-<h3>GRAPH 4 — ADVANTAGE OVER NEUTRAL REFERENCES (full mix)</h3>
+<div class="graph"><h3>GRAPH 4 — ADVANTAGE OVER NEUTRAL REFERENCES (full mix)</h3>
 <svg width="600" height="120" viewBox="0 0 600 120" xmlns="http://www.w3.org/2000/svg">
 <rect x="0" y="0" width="600" height="120" fill="#121920" rx="6"/>
 <text x="12" y="28" fill="#dbe9f2" font-size="11">Hard-clipped samples</text>
@@ -223,8 +230,9 @@ img { display:block; margin-top:10px; }
 <text x="12" y="80" fill="#dbe9f2" font-size="11">HF energy &gt;18 kHz</text>
 <rect x="210" y="66" width="228" height="16" fill="#ff4e58" opacity="0.75"/><text x="444" y="79" fill="#ff4e58" font-size="10">21.3% reference</text>
 <rect x="210" y="90" width="161" height="16" fill="#63e8ff"/><text x="377" y="103" fill="#63e8ff" font-size="10">15.0% Sonolumi (−30%)</text>
-</svg>
+</svg></div>
 
+<div class="page"></div>
 <h3>FUNCTIONAL VERIFICATION</h3>
 <table>
 <tr><th>Test</th><th>Result</th><th>Verdict</th></tr>
