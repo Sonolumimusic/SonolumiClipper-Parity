@@ -909,7 +909,7 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     auto title = inner.removeFromTop (14.0f);
     g.setFont (SonolumiLookAndFeel::monoFont (10.5f));
     g.setColour (ui::text);
-    g.drawText ("OUTPUT WAVEFORM", title.removeFromLeft (160.0f), juce::Justification::centredLeft, false);
+    g.drawText ("CLIP ENVELOPE", title.removeFromLeft (160.0f), juce::Justification::centredLeft, false);
 
     const auto& engine = processor.getEngine();
     const auto grDb = juce::jmax (0.0f, engine.getGainReduction());
@@ -952,10 +952,7 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     const int samplesPerCol = juce::jmax (1, scopeSampleCount / scopeColumns);
     processor.getScopeSamples (scopeScratch.data(), scopeSampleCount,
                                SonolumiClipperAudioProcessor::ScopeSource::output);
-    processor.getScopeSamples (inputScopeScratch.data(), scopeSampleCount,
-                               SonolumiClipperAudioProcessor::ScopeSource::input);
-
-    std::array<float, scopeColumns> tops {}, bottoms {}, deltaTops {}, deltaBottoms {};
+    std::array<float, scopeColumns> tops {}, bottoms {};
     for (int col = 0; col < scopeColumns; ++col)
     {
         const int from = col * samplesPerCol;
@@ -969,17 +966,6 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
         }
         tops[(size_t) col] = hi;
         bottoms[(size_t) col] = lo;
-
-        // DELTA: what the clipper applied — untouched input minus output.
-        float dHi = 0.0f, dLo = 0.0f;
-        for (int i = from; i < to; ++i)
-        {
-            const float d = inputScopeScratch[(size_t) i] - scopeScratch[(size_t) i];
-            dHi = juce::jmax (dHi, d);
-            dLo = juce::jmin (dLo, d);
-        }
-        deltaTops[(size_t) col] = dHi;
-        deltaBottoms[(size_t) col] = dLo;
     }
 
     // Gently round the envelope so it reads as a smooth wave, not a picket fence.
@@ -1090,29 +1076,46 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     g.setGradientFill (wave);
     g.fillPath (body);
 
-    // DELTA trace: the difference between the untouched input and the output —
-    // a continuous picture of the clipping being applied.
+    // Only the held peaks that actually touch the ceiling are tinted red.
+    // The body of the wave always stays in its original cyan colour.
+    const auto drawClippedPeak = [&] (const std::array<float, scopeColumns>& peaks,
+                                      float limit, bool above)
     {
-        juce::Path deltaBody;
+        juce::Path region;
         bool started = false;
+        float lastX = 0.0f;
+        const auto yLimit = yOf (above ? limit : -limit);
+
         for (int col = 0; col < scopeColumns; ++col)
         {
-            const auto x = xAt (col);
-            const auto y = yOf (deltaTops[(size_t) col]);
-            if (! started) { deltaBody.startNewSubPath (x, y); started = true; }
-            else deltaBody.lineTo (x, y);
-        }
-        for (int col = scopeColumns - 1; col >= 0; --col)
-            deltaBody.lineTo (xAt (col), yOf (deltaBottoms[(size_t) col]));
-        deltaBody.closeSubPath();
+            const auto v = peaks[(size_t) col];
+            const bool clipped = above ? (v >= limit * 0.995f) : (v <= -limit * 0.995f);
+            if (! clipped) { started = false; continue; }
 
-        juce::ColourGradient deltaFill (ui::red.withAlpha (0.55f), 0.0f, plot.getY(),
-                                        ui::orange.withAlpha (0.16f), 0.0f, plot.getBottom(), false);
-        g.setGradientFill (deltaFill);
-        g.fillPath (deltaBody);
-        g.setColour (ui::red.withAlpha (0.85f));
-        g.strokePath (deltaBody, juce::PathStrokeType (1.0f, juce::PathStrokeType::curved));
-    }
+            const auto x = xAt (col);
+            const auto yPeak = yOf (v);
+            if (! started)
+            {
+                region.startNewSubPath (x, yLimit);
+                region.lineTo (x, yPeak);
+                started = true;
+            }
+            else region.lineTo (x, yPeak);
+            lastX = x;
+        }
+        if (! started) return;
+
+        region.lineTo (lastX, yLimit);
+        region.closeSubPath();
+        juce::ColourGradient fill (ui::red.withAlpha (0.62f), 0.0f,
+                                   above ? yLimit : plot.getBottom(),
+                                   ui::orange.withAlpha (0.18f), 0.0f,
+                                   above ? plot.getY() : yLimit, false);
+        g.setGradientFill (fill);
+        g.fillPath (region);
+    };
+    drawClippedPeak (heldClipTop, thresh, true);
+    drawClippedPeak (heldClipBottom, thresh, false);
 
     g.setColour (ui::cyan.withAlpha (0.12f));
     g.strokePath (top, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved));

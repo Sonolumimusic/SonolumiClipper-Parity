@@ -175,6 +175,7 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     deltaButton.setTooltip ("Monitor only the clipped difference");
 
     addAndMakeVisible (abButton);
+    abButton.setColour (juce::TextButton::buttonOnColourId, ui::cyan);
     abButton.setTooltip ("A/B holds two snapshots of all settings. Press to save the state you are leaving and switch to the other; the button shows B while the B snapshot is active.");
     abButton.onClick = [this]
     {
@@ -389,6 +390,11 @@ void SonolumiClipperAudioProcessorEditor::timerCallback()
     const auto abText = processor.isB() ? "B" : "A/B";
     if (abButton.getButtonText() != abText)
         abButton.setButtonText (abText);
+    abButton.setToggleState (processor.isB(), juce::dontSendNotification);
+
+#if JUCE_STANDALONE_APPLICATION
+    loopButton.setToggleState (processor.isStandaloneLooping(), juce::dontSendNotification);
+#endif
 }
 
 void SonolumiClipperAudioProcessorEditor::paint (juce::Graphics& g)
@@ -597,16 +603,19 @@ void SonolumiClipperAudioProcessorEditor::resized()
     importButton.setBounds (juce::Rectangle<int> (centre.getX() + S (26),
                                                   cy + (knobRowH - S (34)) / 2,
                                                   S (110), S (34)));
-    // A single icon row above IMPORT; EXPORT sits directly below it.
+    // A centred icon row above IMPORT; EXPORT is the same size directly below.
     const int iconW = S (22);
-    const int iconY = importButton.getY() - iconW - S (5);
-    playButton.setBounds  (importButton.getX(), iconY, iconW, iconW);
-    pauseButton.setBounds (importButton.getX() + iconW + S (3), iconY, iconW, iconW);
-    stopButton.setBounds  (importButton.getX() + 2 * (iconW + S (3)), iconY, iconW, iconW);
-    loopButton.setBounds  (importButton.getX() + 3 * (iconW + S (3)), iconY, iconW, iconW);
+    const int iconGap = S (4);
+    const int iconTotal = 4 * iconW + 3 * iconGap;
+    const int iconX = importButton.getBounds().getCentreX() - iconTotal / 2;
+    const int iconY = importButton.getY() - iconW - S (6);
+    playButton.setBounds  (iconX, iconY, iconW, iconW);
+    pauseButton.setBounds (iconX + iconW + iconGap, iconY, iconW, iconW);
+    stopButton.setBounds  (iconX + 2 * (iconW + iconGap), iconY, iconW, iconW);
+    loopButton.setBounds  (iconX + 3 * (iconW + iconGap), iconY, iconW, iconW);
 
     exportButton.setBounds (importButton.getX(), importButton.getBottom() + S (4),
-                            importButton.getWidth(), S (24));
+                            importButton.getWidth(), importButton.getHeight());
 
     importLabel.setBounds (juce::Rectangle<int> (centre.getX() + S (10),
                                                  exportButton.getBottom() + S (2),
