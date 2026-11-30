@@ -155,6 +155,7 @@ private:
     std::array<float, scopeColumns> heldClipBottom {};
     double lastScopeTimeMs = 0.0;
     float lastClipThreshold = -999.0f;
+    float lastThresholdSum = -999.0f;
 };
 
 class LedMeter final : public juce::Component,

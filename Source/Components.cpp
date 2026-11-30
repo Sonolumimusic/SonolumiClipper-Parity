@@ -940,8 +940,33 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
         g.drawLine (plot.getX(), y, plot.getRight(), y, 0.7f);
     }
 
-    const float thresh = juce::jmax (0.001f,
-        juce::Decibels::decibelsToGain (rawValue (processor, params::ceiling)));
+    const auto ceilingDb = rawValue (processor, params::ceiling);
+    const float thresh = juce::jmax (0.001f, juce::Decibels::decibelsToGain (ceilingDb));
+    const auto cx1 = rawValue (processor, params::crossover1);
+    const auto cx2 = rawValue (processor, params::crossover2);
+    const auto cx3 = rawValue (processor, params::crossover3);
+    const std::array<float, 4> offsets {
+        rawValue (processor, params::bandGain1), rawValue (processor, params::bandGain2),
+        rawValue (processor, params::bandGain3), rawValue (processor, params::bandGain4)
+    };
+    // The DSP clips 0.6 dB below the ceiling so reconstruction ringing stays
+    // underneath it. The display must watch that real threshold — and each
+    // band's own offset — not the higher global ceiling line.
+    float thresholdSum = ceilingDb;
+    for (float offset : offsets) thresholdSum += offset;
+    if (std::abs (thresholdSum - lastThresholdSum) > 1.0e-3f)
+    {
+        heldClipTop.fill (0.0f); heldClipBottom.fill (0.0f);
+        lastThresholdSum = thresholdSum;
+    }
+    const auto limitAt = [&] (int col) -> float
+    {
+        const auto t = (float) col / (float) (scopeColumns - 1);
+        const auto freq = 20.0f * std::pow (1000.0f, t);
+        const auto band = freq < cx1 ? 0 : (freq < cx2 ? 1 : (freq < cx3 ? 2 : 3));
+        const auto db = juce::jlimit (-24.0f, 0.0f, ceilingDb - 0.6f + offsets[(size_t) band]);
+        return juce::jmax (0.001f, juce::Decibels::decibelsToGain (db));
+    };
     if (std::abs (thresh - lastClipThreshold) > 1.0e-4f)
     {
         heldClipTop.fill (0.0f); heldClipBottom.fill (0.0f);
@@ -1004,9 +1029,9 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     }
     for (int col = 0; col < scopeColumns; ++col)
     {
-        heldClipTop[(size_t) col] = juce::jmax (tops[(size_t) col] - 0.004f,
+        heldClipTop[(size_t) col] = juce::jmax (tops[(size_t) col],
                                                heldClipTop[(size_t) col] - 0.0025f);
-        heldClipBottom[(size_t) col] = juce::jmin (bottoms[(size_t) col] + 0.004f,
+        heldClipBottom[(size_t) col] = juce::jmin (bottoms[(size_t) col],
                                                   heldClipBottom[(size_t) col] + 0.0025f);
     }
 
@@ -1021,9 +1046,17 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
         return plot.getX() + (float) col / (float) (scopeColumns - 1) * plot.getWidth();
     };
 
-    g.setColour (ui::red.withAlpha (0.22f));
-    g.drawLine (plot.getX(), yOf (thresh), plot.getRight(), yOf (thresh), 1.0f);
-    g.drawLine (plot.getX(), yOf (-thresh), plot.getRight(), yOf (-thresh), 1.0f);
+    juce::Path limitTopLine, limitBottomLine;
+    for (int col = 0; col < scopeColumns; ++col)
+    {
+        const auto x = xAt (col);
+        const auto limit = limitAt (col);
+        if (col == 0) { limitTopLine.startNewSubPath (x, yOf (limit)); limitBottomLine.startNewSubPath (x, yOf (-limit)); }
+        else { limitTopLine.lineTo (x, yOf (limit)); limitBottomLine.lineTo (x, yOf (-limit)); }
+    }
+    g.setColour (ui::red.withAlpha (0.18f));
+    g.strokePath (limitTopLine, juce::PathStrokeType (0.9f));
+    g.strokePath (limitBottomLine, juce::PathStrokeType (0.9f));
 
     juce::Path top, bottom, body, clipTop, clipBottom, holdTop, holdBottom;
     bool topStarted = false, bottomStarted = false, clipTStarted = false,
@@ -1037,26 +1070,26 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
         if (! topStarted) { top.startNewSubPath (x, yt); topStarted = true; } else top.lineTo (x, yt);
         if (! bottomStarted) { bottom.startNewSubPath (x, yb); bottomStarted = true; } else bottom.lineTo (x, yb);
 
-        if (tops[(size_t) col] >= thresh * 0.995f)
+        if (tops[(size_t) col] >= limitAt (col) * 0.995f)
         {
             if (! clipTStarted) { clipTop.startNewSubPath (x, yt); clipTStarted = true; } else clipTop.lineTo (x, yt);
         }
         else clipTStarted = false;
 
-        if (bottoms[(size_t) col] <= -thresh * 0.995f)
+        if (bottoms[(size_t) col] <= -limitAt (col) * 0.995f)
         {
             if (! clipBStarted) { clipBottom.startNewSubPath (x, yb); clipBStarted = true; } else clipBottom.lineTo (x, yb);
         }
         else clipBStarted = false;
 
-        if (heldClipTop[(size_t) col] >= thresh * 0.995f)
+        if (heldClipTop[(size_t) col] >= limitAt (col) * 0.995f)
         {
             if (! holdTStarted) { holdTop.startNewSubPath (x, yOf (heldClipTop[(size_t) col])); holdTStarted = true; }
             else holdTop.lineTo (x, yOf (heldClipTop[(size_t) col]));
         }
         else holdTStarted = false;
 
-        if (heldClipBottom[(size_t) col] <= -thresh * 0.995f)
+        if (heldClipBottom[(size_t) col] <= -limitAt (col) * 0.995f)
         {
             if (! holdBStarted) { holdBottom.startNewSubPath (x, yOf (heldClipBottom[(size_t) col])); holdBStarted = true; }
             else holdBottom.lineTo (x, yOf (heldClipBottom[(size_t) col]));
@@ -1079,16 +1112,16 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     // Only the held peaks that actually touch the ceiling are tinted red.
     // The body of the wave always stays in its original cyan colour.
     const auto drawClippedPeak = [&] (const std::array<float, scopeColumns>& peaks,
-                                      float limit, bool above)
+                                      const std::function<float (int)>& limitAtFn, bool above)
     {
         juce::Path region;
         bool started = false;
-        float lastX = 0.0f;
-        const auto yLimit = yOf (above ? limit : -limit);
+        int firstCol = 0, lastCol = 0;
 
         for (int col = 0; col < scopeColumns; ++col)
         {
             const auto v = peaks[(size_t) col];
+            const auto limit = limitAtFn (col);
             const bool clipped = above ? (v >= limit * 0.995f) : (v <= -limit * 0.995f);
             if (! clipped) { started = false; continue; }
 
@@ -1096,26 +1129,29 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
             const auto yPeak = yOf (v);
             if (! started)
             {
-                region.startNewSubPath (x, yLimit);
+                region.startNewSubPath (x, yOf (above ? limit : -limit));
                 region.lineTo (x, yPeak);
+                firstCol = col;
                 started = true;
             }
             else region.lineTo (x, yPeak);
-            lastX = x;
+            lastCol = col;
         }
         if (! started) return;
 
-        region.lineTo (lastX, yLimit);
+        const auto lastLimit = limitAtFn (lastCol);
+        region.lineTo (xAt (lastCol), yOf (above ? lastLimit : -lastLimit));
         region.closeSubPath();
-        juce::ColourGradient fill (ui::red.withAlpha (0.62f), 0.0f,
-                                   above ? yLimit : plot.getBottom(),
+        const auto limitY = yOf (above ? limitAtFn (firstCol)
+                                       : -limitAtFn (firstCol));
+        juce::ColourGradient fill (ui::red.withAlpha (0.62f), 0.0f, limitY,
                                    ui::orange.withAlpha (0.18f), 0.0f,
-                                   above ? plot.getY() : yLimit, false);
+                                   above ? plot.getY() : plot.getBottom(), false);
         g.setGradientFill (fill);
         g.fillPath (region);
     };
-    drawClippedPeak (heldClipTop, thresh, true);
-    drawClippedPeak (heldClipBottom, thresh, false);
+    drawClippedPeak (heldClipTop, limitAt, true);
+    drawClippedPeak (heldClipBottom, limitAt, false);
 
     g.setColour (ui::cyan.withAlpha (0.12f));
     g.strokePath (top, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved));

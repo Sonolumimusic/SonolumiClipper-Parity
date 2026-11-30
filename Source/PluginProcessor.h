@@ -64,7 +64,8 @@ public:
     juce::String getStandaloneAudioName() const { return standaloneName; }
     void setStandalonePlaying (bool shouldPlay) noexcept { standalonePlaying = shouldPlay; }
     bool isStandalonePlaying() const noexcept { return standalonePlaying; }
-    void restartStandalone() noexcept { standalonePosition = 0.0; standalonePlaying = true; }
+    // Rewind to the start and stop — STOP must never start playback.
+    void restartStandalone() noexcept { standalonePosition = 0.0; standalonePlaying = false; }
     void setStandaloneLoop (bool shouldLoop) noexcept { standaloneLoop = shouldLoop; }
     bool isStandaloneLooping() const noexcept { return standaloneLoop; }
 #endif

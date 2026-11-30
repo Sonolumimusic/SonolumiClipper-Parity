@@ -195,9 +195,9 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     importButton.setTooltip ("Import a WAV or MP3 and play it through the clipper (standalone only)");
     playButton.onClick   = [this] { processor.setStandalonePlaying (true); };
     pauseButton.onClick  = [this] { processor.setStandalonePlaying (false); };
-    stopButton.onClick   = [this] { processor.setStandalonePlaying (false); processor.restartStandalone(); };
-    loopButton.setClickingTogglesState (true);
-    loopButton.onClick   = [this] { processor.setStandaloneLoop (loopButton.getToggleState()); };
+    stopButton.onClick   = [this] { processor.restartStandalone(); };
+    loopButton.setClickingTogglesState (false);
+    loopButton.onClick   = [this] { processor.setStandaloneLoop (! processor.isStandaloneLooping()); };
 
     importButton.onClick = [this]
     {
