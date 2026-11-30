@@ -59,6 +59,7 @@ public:
 #if JUCE_STANDALONE_APPLICATION
     // Standalone-only audio file source, so the app can be used without a DAW.
     bool loadStandaloneAudio (const juce::File& file);
+    bool exportStandaloneAudio (const juce::File& file);
     bool isStandaloneAudioLoaded() const noexcept { return standaloneLoaded.load(); }
     juce::String getStandaloneAudioName() const { return standaloneName; }
     void setStandalonePlaying (bool shouldPlay) noexcept { standalonePlaying = shouldPlay; }

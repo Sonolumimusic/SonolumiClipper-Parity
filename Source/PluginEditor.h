@@ -59,10 +59,10 @@ private:
     juce::TextButton linkButton { "LINK" };
 #if JUCE_STANDALONE_APPLICATION
     TransportIcon importButton { TransportIcon::Icon::Import, "Import audio" };
+    TransportIcon exportButton { TransportIcon::Icon::Export, "Export processed audio as WAV" };
     TransportIcon playButton { TransportIcon::Icon::Play, "Play" };
     TransportIcon pauseButton { TransportIcon::Icon::Pause, "Pause" };
-    TransportIcon stopButton { TransportIcon::Icon::Stop, "Stop" };
-    TransportIcon rewindButton { TransportIcon::Icon::Rewind, "Rewind to start" };
+    TransportIcon stopButton { TransportIcon::Icon::Stop, "Stop and return to start" };
     TransportIcon loopButton { TransportIcon::Icon::Loop, "Loop playback" };
     juce::Label importLabel;
     std::unique_ptr<juce::FileChooser> chooser;

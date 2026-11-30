@@ -184,7 +184,8 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
 
 #if JUCE_STANDALONE_APPLICATION
     addAndMakeVisible (importButton);
-    for (auto* b : { &playButton, &pauseButton, &stopButton, &rewindButton, &loopButton })
+    addAndMakeVisible (exportButton);
+    for (auto* b : { &playButton, &pauseButton, &stopButton, &loopButton })
         addAndMakeVisible (b);
     addAndMakeVisible (importLabel);
     importLabel.setFont (SonolumiLookAndFeel::monoFont (9.0f));
@@ -194,7 +195,6 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     playButton.onClick   = [this] { processor.setStandalonePlaying (true); };
     pauseButton.onClick  = [this] { processor.setStandalonePlaying (false); };
     stopButton.onClick   = [this] { processor.setStandalonePlaying (false); processor.restartStandalone(); };
-    rewindButton.onClick = [this] { processor.restartStandalone(); };
     loopButton.setClickingTogglesState (true);
     loopButton.onClick   = [this] { processor.setStandaloneLoop (loopButton.getToggleState()); };
 
@@ -212,6 +212,30 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
                     importLabel.setText (file.getFileName(), juce::dontSendNotification);
                     repaint();
                 }
+            });
+    };
+
+    exportButton.onClick = [this]
+    {
+        if (! processor.isStandaloneAudioLoaded())
+            return;
+        chooser = std::make_unique<juce::FileChooser> (
+            "Export processed audio — 24-bit WAV", juce::File {}, "*.wav");
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode
+                              | juce::FileBrowserComponent::canSelectFiles,
+            [this] (const juce::FileChooser& fc)
+            {
+                auto file = fc.getResult();
+                if (file.getFileExtension().isEmpty())
+                    file = file.withFileExtension ("wav");
+                if (file.exists() && ! juce::AlertWindow::showOkCancelBox (
+                        juce::AlertWindow::WarningIcon, "Overwrite file",
+                        "Replace " + file.getFileName() + "?", "Yes", "No", nullptr, nullptr))
+                    return;
+                if (! processor.exportStandaloneAudio (file))
+                    juce::AlertWindow::showMessageBoxAsync (
+                        juce::AlertWindow::WarningIcon, "Export failed",
+                        "The processed WAV could not be written.");
             });
     };
 #endif
@@ -573,24 +597,19 @@ void SonolumiClipperAudioProcessorEditor::resized()
     importButton.setBounds (juce::Rectangle<int> (centre.getX() + S (26),
                                                   cy + (knobRowH - S (34)) / 2,
                                                   S (110), S (34)));
-    const int transportW = S (22);
-    const int transportH = S (22);
-    const int transportX = centre.getX() + S (26);
-    const auto placeTransport = [this, S, transportW, transportH, transportX]
-                                (TransportIcon& b, int column, int row)
-    {
-        b.setBounds (transportX + column * (transportW + S (3)),
-                     importButton.getY() - transportH - S (5)
-                     + row * (transportH + transportH + S (8)), transportW, transportH);
-    };
-    placeTransport (playButton, 0, 0);
-    placeTransport (pauseButton, 1, 0);
-    placeTransport (stopButton, 2, 0);
-    placeTransport (rewindButton, 0, 1);
-    placeTransport (loopButton, 1, 1);
+    // A single icon row above IMPORT; EXPORT sits directly below it.
+    const int iconW = S (22);
+    const int iconY = importButton.getY() - iconW - S (5);
+    playButton.setBounds  (importButton.getX(), iconY, iconW, iconW);
+    pauseButton.setBounds (importButton.getX() + iconW + S (3), iconY, iconW, iconW);
+    stopButton.setBounds  (importButton.getX() + 2 * (iconW + S (3)), iconY, iconW, iconW);
+    loopButton.setBounds  (importButton.getX() + 3 * (iconW + S (3)), iconY, iconW, iconW);
+
+    exportButton.setBounds (importButton.getX(), importButton.getBottom() + S (4),
+                            importButton.getWidth(), S (24));
 
     importLabel.setBounds (juce::Rectangle<int> (centre.getX() + S (10),
-                                                 importButton.getBottom() + S (2),
+                                                 exportButton.getBottom() + S (2),
                                                  S (142), S (14)));
 #endif
     const auto putKnob = [S, cy, knobRowH] (int x, int w, int h,

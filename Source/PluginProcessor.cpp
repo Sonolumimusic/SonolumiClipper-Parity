@@ -179,6 +179,66 @@ bool SonolumiClipperAudioProcessor::loadStandaloneAudio (const juce::File& file)
     standaloneLoaded.store (true);
     return true;
 }
+
+bool SonolumiClipperAudioProcessor::exportStandaloneAudio (const juce::File& file)
+{
+    if (! standaloneLoaded.load() || standaloneBuffer == nullptr)
+        return false;
+
+    const auto sr = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
+    const int channels = juce::jmin (2, standaloneBuffer->getNumChannels());
+    const int length = standaloneBuffer->getNumSamples();
+    constexpr int block = 512;
+
+    juce::AudioBuffer<float> out (channels, length);
+    ClipperEngine render;
+    render.prepare (sr, block, channels);
+    render.reset();
+    const auto p = readParameters();
+
+    for (int pos = 0; pos < length; pos += block)
+    {
+        const int n = juce::jmin (block, length - pos);
+        juce::AudioBuffer<float> slice (channels, n);
+        for (int c = 0; c < channels; ++c)
+            slice.copyFrom (c, 0, *standaloneBuffer, c, pos, n);
+
+        // Feed through the engine at the file's own rate when it differs.
+        if (std::abs (standaloneSampleRate - sr) > 1.0)
+        {
+            const auto ratio = standaloneSampleRate / sr;
+            for (int c = 0; c < channels; ++c)
+                for (int i = 0; i < n; ++i)
+                {
+                    const auto sourcePos = pos + i;
+                    const auto idx = (int) (sourcePos * ratio);
+                    const auto next = juce::jmin (length - 1, idx + 1);
+                    const auto frac = (float) (sourcePos * ratio - idx);
+                    const float a = standaloneBuffer->getSample (c, idx);
+                    const float b = standaloneBuffer->getSample (c, next);
+                    slice.setSample (c, i, a + frac * (b - a));
+                }
+        }
+
+        render.process (slice, p);
+        for (int c = 0; c < channels; ++c)
+            out.copyFrom (c, pos, slice, c, 0, n);
+    }
+
+    auto* format = new juce::WavAudioFormat();
+    std::unique_ptr<juce::AudioFormatWriter> writer (
+        format->createWriterFor (file.createOutputStream().release(), sr,
+                                 (unsigned) channels, 24, {}, 0));
+    if (writer == nullptr)
+    {
+        delete format;
+        return false;
+    }
+    const bool ok = writer->writeFromAudioSampleBuffer (out, 0, length);
+    writer.reset();
+    delete format;
+    return ok;
+}
 #endif
 
 void SonolumiClipperAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,

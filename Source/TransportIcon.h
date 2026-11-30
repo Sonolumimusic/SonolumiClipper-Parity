@@ -6,7 +6,7 @@
 class TransportIcon : public juce::Button
 {
 public:
-    enum class Icon { Import, Play, Pause, Stop, Rewind, Loop };
+    enum class Icon { Import, Export, Play, Pause, Stop, Loop };
 
     TransportIcon(Icon icon, const juce::String& tooltip)
         : juce::Button(tooltip), icon(icon)
@@ -55,6 +55,19 @@ public:
                 g.drawLine(c.x + s * 0.13f, c.y + s * 0.10f, c.x, c.y + s * 0.26f, 1.4f);
                 break;
             }
+            case Icon::Export:
+            {
+                juce::Path tray;
+                tray.startNewSubPath(c.x - s * 0.30f, c.y + s * 0.30f);
+                tray.lineTo(c.x - s * 0.30f, c.y - s * 0.06f);
+                tray.lineTo(c.x + s * 0.30f, c.y - s * 0.06f);
+                tray.lineTo(c.x + s * 0.30f, c.y + s * 0.30f);
+                g.strokePath(tray, juce::PathStrokeType(1.4f));
+                g.drawLine(c.x, c.y + s * 0.24f, c.x, c.y - s * 0.26f, 1.4f);
+                g.drawLine(c.x - s * 0.13f, c.y - s * 0.10f, c.x, c.y - s * 0.26f, 1.4f);
+                g.drawLine(c.x + s * 0.13f, c.y - s * 0.10f, c.x, c.y - s * 0.26f, 1.4f);
+                break;
+            }
             case Icon::Play:
             {
                 juce::Path p;
@@ -74,22 +87,6 @@ public:
             case Icon::Stop:
             {
                 g.fillRoundedRectangle(c.x - s * 0.20f, c.y - s * 0.20f, s * 0.40f, s * 0.40f, 1.5f);
-                break;
-            }
-            case Icon::Rewind:
-            {
-                juce::Path p;
-                p.startNewSubPath(c.x + s * 0.02f, c.y - s * 0.24f);
-                p.lineTo(c.x - s * 0.22f, c.y);
-                p.lineTo(c.x + s * 0.02f, c.y + s * 0.24f);
-                p.closeSubPath();
-                g.fillPath(p);
-                juce::Path q;
-                q.startNewSubPath(c.x + s * 0.24f, c.y - s * 0.24f);
-                q.lineTo(c.x, c.y);
-                q.lineTo(c.x + s * 0.24f, c.y + s * 0.24f);
-                q.closeSubPath();
-                g.fillPath(q);
                 break;
             }
             case Icon::Loop:
