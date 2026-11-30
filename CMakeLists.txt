@@ -43,6 +43,37 @@ target_sources(SonolumiClipper
         Source/Components.cpp
 )
 
+# Optional Pro Tools target. Enable with -DSONOLUMI_ENABLE_AAX=ON
+# and -DAAX_SDK_PATH=/path/to/AAX_SDK after accepting the Avid SDK licence.
+option(SONOLUMI_ENABLE_AAX "Build the AAX (Pro Tools) target" OFF)
+if(SONOLUMI_ENABLE_AAX)
+    if(NOT DEFINED AAX_SDK_PATH OR AAX_SDK_PATH STREQUAL "")
+        message(FATAL_ERROR "AAX_SDK_PATH must point to an Avid AAX SDK")
+    endif()
+    juce_set_aax_sdk_path("${AAX_SDK_PATH}")
+    juce_add_plugin(SonolumiClipper_AAX
+        COMPANY_NAME            "Sonolumi Audio"
+        BUNDLE_ID               "com.sonolumi.clipper.aax"
+        IS_SYNTH                FALSE
+        NEEDS_MIDI_INPUT        FALSE
+        NEEDS_MIDI_OUTPUT       FALSE
+        PLUGIN_MANUFACTURER_CODE Pclp
+        PLUGIN_CODE             Pcl2
+        FORMATS                 AAX
+        AAX_CATEGORIES          "AAX_ePlugInCategory_Dynamics"
+        PRODUCT_NAME            "Sonolumi Clipper AAX")
+    target_sources(SonolumiClipper_AAX PRIVATE
+        Source/PluginProcessor.cpp Source/PluginEditor.cpp
+        Source/LookAndFeel.cpp Source/Components.cpp)
+    target_include_directories(SonolumiClipper_AAX PRIVATE Source)
+    target_link_libraries(SonolumiClipper_AAX PRIVATE SonolumiData juce::juce_audio_utils
+        juce::juce_dsp juce::juce_gui_extra juce::juce_recommended_config_flags)
+    juce_generate_juce_header(SonolumiClipper_AAX)
+endif()
+
+# macOS AU + VST3 are produced by the main target on macOS (FORMATS includes AU).
+# Build on a Mac with Xcode, then sign and notarise the pkg.
+
 target_include_directories(SonolumiClipper PRIVATE Source)
 
 target_compile_definitions(SonolumiClipper
@@ -53,6 +84,7 @@ target_compile_definitions(SonolumiClipper
         JUCE_DISPLAY_SPLASH_SCREEN=0
         JUCE_REPORT_APP_USAGE=0
         JUCE_STRICT_REFCOUNTEDPOINTER=1
+        SONOLUMI_LICENSING=0
 )
 
 target_link_libraries(SonolumiClipper
@@ -86,6 +118,7 @@ target_compile_definitions(SonolumiOfflineTest
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_STRICT_REFCOUNTEDPOINTER=1
+        SONOLUMI_LICENSING=0
 )
 
 target_link_libraries(SonolumiOfflineTest
@@ -109,6 +142,7 @@ target_compile_definitions(SonolumiLuminosityTest
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_STRICT_REFCOUNTEDPOINTER=1
+        SONOLUMI_LICENSING=0
 )
 
 target_link_libraries(SonolumiLuminosityTest

@@ -1646,7 +1646,7 @@ void InfoOverlay::paint (juce::Graphics& g)
     line ("SONOLUMI CLIPPER", 20.0f, ui::orange, true);
     line ("by Sonolumi Audio  -  SOUND 2 LIGHT", 12.0f, ui::muted);
     line ("WHAT IT IS", 13.0f, ui::orange, true);
-    line ("A mastering clipper: 4-band clipping, 10 hand-tuned curves, M/S, oversampling to 32x, delta and A/B.", 11.0f, ui::text);
+    line ("A mastering clipper: 4-band clipping, 11 curves including TRANSPARENT, M/S, oversampling to 32x, delta and A/B.", 11.0f, ui::text);
     line ("WHY UNIQUE", 13.0f, ui::orange, true);
     line ("SOUND 2 LIGHT: controls and analyzer glow with signal level. The waveform marks the ceiling and paints clipped peaks red - you see what is being clipped instantly.", 11.0f, ui::text);
     line ("SECTIONS", 13.0f, ui::orange, true);
@@ -1654,12 +1654,32 @@ void InfoOverlay::paint (juce::Graphics& g)
     line ("INPUT / OUTPUT / CEILING - gain and clip ceiling. MIX / SHAPE / STEREO - blend and width.", 11.0f, ui::text);
     line ("MODE - HARD, SMOOTH, CRISP, TUBE, TAPE, GERMANIUM, SILICON, BROKEN SPEAKER, GUITAR AMP, SOFT PRO.", 11.0f, ui::text);
     line ("4-BAND - three crossovers, per-band mode / gain / mute / solo. M/S, DELTA, LINK, A/B, 4-BAND.", 11.0f, ui::text);
-    line ("Knobs/sliders: double-click to type an exact value.", 11.0f, ui::muted);
+    line ("Knobs/sliders: click or drag to set, double-click restores init, right-click types an exact value.", 11.0f, ui::muted);
     auto done = juce::Rectangle<float> (90.0f, 26.0f).withCentre (juce::Point<float> (card.getCentreX(), card.getBottom() - 22.0f));
     g.setColour (ui::orange); g.fillRoundedRectangle (done, 6.0f);
     g.setColour (juce::Colours::black); g.setFont (SonolumiLookAndFeel::uiFont (12.0f, true));
     g.drawText ("DONE", done.toNearestInt(), juce::Justification::centred, false);
+
+    const auto licence = licenceBounds();
+    g.setColour (ui::cyanDim.withAlpha (0.9f)); g.fillRoundedRectangle (licence, 6.0f);
+    g.setColour (ui::text); g.setFont (SonolumiLookAndFeel::uiFont (11.0f));
+    g.drawText ("LICENCE", licence.toNearestInt(), juce::Justification::centred, false);
 }
-void InfoOverlay::mouseDown (const juce::MouseEvent&) { setVisible (false); }
+juce::Rectangle<float> InfoOverlay::licenceBounds() const
+{
+    const auto card = juce::Rectangle<float> (620.0f, 530.0f)
+        .withCentre (juce::Point<float> (getWidth() * 0.5f, getHeight() * 0.5f));
+    return juce::Rectangle<float> (110.0f, 26.0f)
+        .withCentre (juce::Point<float> (card.getCentreX() - 120.0f, card.getBottom() - 22.0f));
+}
+void InfoOverlay::mouseDown (const juce::MouseEvent& event)
+{
+    if (licenceBounds().contains (event.position))
+    {
+        if (onLicence) onLicence();
+        return;
+    }
+    setVisible (false);
+}
 bool InfoOverlay::keyPressed (const juce::KeyPress& k) { if (k == juce::KeyPress::escapeKey) { setVisible (false); return true; } return false; }
 } // namespace sonolumi

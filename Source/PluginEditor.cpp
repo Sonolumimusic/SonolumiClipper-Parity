@@ -155,6 +155,25 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     };
     addChildComponent (infoOverlay);
     infoOverlay.setVisible (false);
+    infoOverlay.onLicence = [this]
+    {
+        licencePanel = std::make_unique<LicencePanel>();
+        addAndMakeVisible (*licencePanel);
+        licencePanel->setBounds (getLocalBounds());
+        licencePanel->toFront (true);
+        licencePanel->status.setText (licence.statusText(), juce::dontSendNotification);
+        licencePanel->apply.onClick = [this]
+        {
+            const bool ok = licence.activate (licencePanel->key.getText().trim());
+            licencePanel->status.setText (ok ? "Licence accepted." : licence.statusText(),
+                                          juce::dontSendNotification);
+        };
+        licencePanel->close.onClick = [this]
+        {
+            removeChildComponent (licencePanel.get());
+            licencePanel.reset();
+        };
+    };
 
     addAndMakeVisible (phaseButton);
     phaseButton.setClickingTogglesState (false);
@@ -339,6 +358,51 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
 SonolumiClipperAudioProcessorEditor::~SonolumiClipperAudioProcessorEditor()
 {
     setLookAndFeel (nullptr);
+}
+
+SonolumiClipperAudioProcessorEditor::LicencePanel::LicencePanel()
+{
+    title.setText ("SONOLUMI CLIPPER — LICENCE", juce::dontSendNotification);
+    title.setFont (SonolumiLookAndFeel::uiFont (16.0f, true));
+    title.setColour (juce::Label::textColourId, ui::orange);
+    addAndMakeVisible (title);
+
+    status.setFont (SonolumiLookAndFeel::monoFont (12.0f));
+    status.setColour (juce::Label::textColourId, ui::text);
+    status.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (status);
+
+    key.setColour (juce::TextEditor::backgroundColourId, ui::panelDark);
+    key.setColour (juce::TextEditor::textColourId, ui::text);
+    key.setColour (juce::TextEditor::outlineColourId, ui::cyanDim.withAlpha (0.6f));
+    addAndMakeVisible (key);
+
+    for (auto* b : { &apply, &close })
+    {
+        b->setColour (juce::TextButton::buttonColourId, ui::panelLight);
+        b->setColour (juce::TextButton::textColourOffId, ui::text);
+        addAndMakeVisible (b);
+    }
+}
+
+void SonolumiClipperAudioProcessorEditor::LicencePanel::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colours::black.withAlpha (0.88f));
+    auto card = getLocalBounds().toFloat().reduced (60.0f, 90.0f);
+    g.setColour (ui::panelDark); g.fillRoundedRectangle (card, 12.0f);
+    g.setColour (ui::cyanDim.withAlpha (0.8f)); g.drawRoundedRectangle (card, 12.0f, 1.4f);
+}
+
+void SonolumiClipperAudioProcessorEditor::LicencePanel::resized()
+{
+    auto card = getLocalBounds().reduced (60, 90);
+    title.setBounds (card.removeFromTop (40));
+    status.setBounds (card.removeFromTop (80));
+    key.setBounds (card.removeFromTop (36).reduced (0, 4));
+    card.removeFromTop (12);
+    apply.setBounds (card.removeFromLeft (120).withHeight (32));
+    card.removeFromLeft (12);
+    close.setBounds (card.removeFromLeft (120).withHeight (32));
 }
 
 void SonolumiClipperAudioProcessorEditor::configureKnob (juce::Slider& slider, const juce::String& tooltip)

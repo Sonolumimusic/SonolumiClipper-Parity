@@ -4,6 +4,7 @@
 #include "LookAndFeel.h"
 #include "ValueEntry.h"
 #include "TransportIcon.h"
+#include "Licensing.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -23,6 +24,17 @@ public:
     void resized() override;
 
 private:
+    struct LicencePanel : public juce::Component
+    {
+        LicencePanel();
+        void paint (juce::Graphics&) override;
+        void resized() override;
+
+        juce::Label title, status;
+        juce::TextEditor key;
+        juce::TextButton apply { "APPLY" }, close { "CLOSE" };
+    };
+
     void timerCallback() override;
     void configureKnob (juce::Slider&, const juce::String& label);
     void updatePresetBox();
@@ -30,6 +42,8 @@ private:
 
     SonolumiClipperAudioProcessor& processor;
     SonolumiLookAndFeel lookAndFeel;
+    StoreLicenceProvider licence;
+    std::unique_ptr<LicencePanel> licencePanel;
 
     SonolumiLogo logo;
     SwedenBadge swedenBadge;

@@ -45,9 +45,12 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     void show();
 
+    std::function<void()> onLicence;
+
 private:
     juce::Rectangle<float> cardBounds() const;
     juce::Rectangle<float> doneBounds() const;
+    juce::Rectangle<float> licenceBounds() const;
 };
 
 class SonolumiLogo final : public juce::Component,
