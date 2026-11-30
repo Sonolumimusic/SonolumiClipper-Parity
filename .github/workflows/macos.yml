@@ -5,20 +5,36 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: macos-build
+  cancel-in-progress: false
+
 jobs:
   mac:
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
       - name: Get JUCE
         run: |
-          git clone --depth 1 https://github.com/juce-framework/JUCE.git third_party/JUCE
+          set -e
+          if [ ! -d third_party/JUCE/.git ]; then
+            git clone --depth 1 https://github.com/juce-framework/JUCE.git third_party/JUCE
+          fi
           git -C third_party/JUCE fetch --depth 1 origin 654bdbc7a9db0dae90849b44abe91f339e9f0768
           git -C third_party/JUCE checkout FETCH_HEAD
+
       - name: Configure & build
         run: |
-          cmake -S . -B build -G Xcode -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
-          cmake --build build --config Release --target SonolumiClipper_VST3 SonolumiClipper_Standalone
+          set -e
+          cmake -S . -B build -G Xcode -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          cmake --build build --config Release --target \
+            SonolumiClipper_VST3 SonolumiClipper_AU SonolumiClipper_Standalone
+          echo "--- built artefacts ---"
+          find build/SonolumiClipper_artefacts -maxdepth 4 -type d | sort
+
       - name: Make macOS installer package
         run: |
           set -e
@@ -26,14 +42,24 @@ jobs:
           mkdir -p "$STAGE/Applications" \
                    "$STAGE/Library/Audio/Plug-Ins/VST3" \
                    "$STAGE/Library/Audio/Plug-Ins/Components"
-          cp -R "build/SonolumiClipper_artefacts/Release/VST3/Sonolumi Clipper.vst3" "$STAGE/Library/Audio/Plug-Ins/VST3/"
-          cp -R "build/SonolumiClipper_artefacts/Release/AU/Sonolumi Clipper.component" "$STAGE/Library/Audio/Plug-Ins/Components/" 2>/dev/null || true
-          cp -R "build/SonolumiClipper_artefacts/Release/Standalone/Sonolumi Clipper.app" "$STAGE/Applications/" 2>/dev/null || true
-          pkgbuild --root "$STAGE" --identifier com.sonolumi.clipper --version 1.0.0 --install-location / "SonolumiClipper-1.0.0-macos.pkg"
-          ditto -c -k --sequesterRsrc --keepParent "SonolumiClipper-1.0.0-macos.pkg" "SonolumiClipper-1.0.0-macos-pkg.zip"
-      - uses: actions/upload-artifact@v4
+          cp -R "build/SonolumiClipper_artefacts/Release/VST3/Sonolumi Clipper.vst3" \
+                "$STAGE/Library/Audio/Plug-Ins/VST3/"
+          test -d "build/SonolumiClipper_artefacts/Release/AU/Sonolumi Clipper.component"
+          cp -R "build/SonolumiClipper_artefacts/Release/AU/Sonolumi Clipper.component" \
+                "$STAGE/Library/Audio/Plug-Ins/Components/"
+          test -d "build/SonolumiClipper_artefacts/Release/Standalone/Sonolumi Clipper.app"
+          cp -R "build/SonolumiClipper_artefacts/Release/Standalone/Sonolumi Clipper.app" \
+                "$STAGE/Applications/"
+          pkgbuild --root "$STAGE" --identifier com.sonolumi.clipper --version 1.0.0 \
+                   --install-location / "SonolumiClipper-1.0.0-macos.pkg"
+          ditto -c -k --sequesterRsrc --keepParent \
+                "SonolumiClipper-1.0.0-macos.pkg" "SonolumiClipper-1.0.0-macos-pkg.zip"
+
+      - name: Upload artefacts
+        uses: actions/upload-artifact@v4
         with:
           name: SonolumiClipper-1.0.0-macOS
           path: |
             SonolumiClipper-1.0.0-macos.pkg
             SonolumiClipper-1.0.0-macos-pkg.zip
+          if-no-files-found: error
