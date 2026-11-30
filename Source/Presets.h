@@ -27,7 +27,7 @@ inline const std::vector<FactoryPreset>& getFactoryPresets()
         { "Init", {} },
 
         { "Transparent Master",
-          { { mode, 1 }, { oversampling, 3 }, { input, 2.5f }, { ceiling, -1.0f },
+          { { mode, 0 }, { oversampling, 3 }, { input, 2.5f }, { ceiling, -1.0f },
             { output, 0.0f }, { mix, 100.0f }, { shape, 100.0f } } },
 
         { "Loud Master",

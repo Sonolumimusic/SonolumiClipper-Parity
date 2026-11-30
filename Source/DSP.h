@@ -418,7 +418,9 @@ public:
 
                 const auto mixed = delta ? (wet - alignedDry)
                                          : alignedDry + (wet - alignedDry) * mix;
-                buffer.setSample (c, i, mixed * outGain);
+                // DELTA is a monitor of the processing itself, so output gain
+                // must not mask how much clipping is happening.
+                buffer.setSample (c, i, delta ? mixed : mixed * outGain);
             }
         }
 

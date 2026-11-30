@@ -63,6 +63,9 @@ public:
     juce::String getStandaloneAudioName() const { return standaloneName; }
     void setStandalonePlaying (bool shouldPlay) noexcept { standalonePlaying = shouldPlay; }
     bool isStandalonePlaying() const noexcept { return standalonePlaying; }
+    void restartStandalone() noexcept { standalonePosition = 0.0; standalonePlaying = true; }
+    void setStandaloneLoop (bool shouldLoop) noexcept { standaloneLoop = shouldLoop; }
+    bool isStandaloneLooping() const noexcept { return standaloneLoop; }
 #endif
 
 private:
@@ -103,6 +106,7 @@ private:
     double standaloneSampleRate = 0.0;
     double standalonePosition = 0.0;
     bool standalonePlaying = false;
+    bool standaloneLoop = false;
     std::atomic<bool> standaloneLoaded { false };
     juce::String standaloneName;
 #endif

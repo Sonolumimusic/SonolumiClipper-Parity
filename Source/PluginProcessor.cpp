@@ -174,6 +174,7 @@ bool SonolumiClipperAudioProcessor::loadStandaloneAudio (const juce::File& file)
     standaloneSampleRate = reader->sampleRate;
     standalonePosition = 0.0;
     standalonePlaying = true;
+    standaloneLoop = false;
     standaloneName = file.getFileName();
     standaloneLoaded.store (true);
     return true;
@@ -213,11 +214,18 @@ void SonolumiClipperAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
 
             if (idx >= length)
             {
-                standalonePosition = 0.0;
-                standalonePlaying = false;
-                for (int c = 0; c < totalIn; ++c)
-                    buffer.setSample (c, i, 0.0f);
-                continue;
+                if (standaloneLoop && length > 0)
+                {
+                    standalonePosition = 0.0;
+                }
+                else
+                {
+                    standalonePosition = 0.0;
+                    standalonePlaying = false;
+                    for (int c = 0; c < totalIn; ++c)
+                        buffer.setSample (c, i, 0.0f);
+                    continue;
+                }
             }
 
             for (int c = 0; c < totalIn; ++c)
@@ -423,6 +431,13 @@ ClipParameters SonolumiClipperAudioProcessor::readParameters() const
         get (params::bandGain4)
     };
 
+    // Lowering a band's threshold is an instruction to clip that band harder.
+    // If it is still in TRANSPARENT, use HARD so the gesture actually works.
+    for (int band = 0; band < 4; ++band)
+        if (p.bandModes[(size_t) band] == (int) ClipMode::transparent
+            && p.bandGains[(size_t) band] < -0.01f)
+            p.bandModes[(size_t) band] = (int) ClipMode::hard;
+
     p.bandMute = {
         (int) get (params::bandMute1),
         (int) get (params::bandMute2),
@@ -602,13 +617,40 @@ void SonolumiClipperAudioProcessor::applyPreset (int index)
             parameter->setValueNotifyingHost (parameter->convertTo0to1 (value.value));
     }
 
+    // A preset that clips must have clipping modes in its bands; otherwise
+    // band GR stays at zero even when a threshold offset is lowered.
+    if (index > 1)
+    {
+        for (int band = 1; band <= 4; ++band)
+            setParameterValue ((juce::String ("bandMode") + juce::String (band)).toRawUTF8(), 1.0f);
+    }
+
     resetABSnapshots();
 }
 
 void SonolumiClipperAudioProcessor::resetABSnapshots()
 {
-    stateA = apvts.copyState();
-    stateB = stateA.createCopy();
+    auto current = apvts.copyState();
+
+    // B is the neutral reference: Transparent Master with MIX at zero.
+    for (auto* parameter : getParameters())
+        parameter->setValueNotifyingHost (parameter->getDefaultValue());
+    setParameterValue (params::mode, 0.0f);          // TRANSPARENT
+    setParameterValue (params::oversampling, 3.0f);
+    setParameterValue (params::input, 2.5f);
+    setParameterValue (params::ceiling, -1.0f);
+    setParameterValue (params::output, 0.0f);
+    setParameterValue (params::mix, 0.0f);
+    setParameterValue (params::shape, 100.0f);
+    for (int band = 1; band <= 4; ++band)
+    {
+        setParameterValue ((juce::String ("bandMode") + juce::String (band)).toRawUTF8(), 0.0f);
+        setParameterValue ((juce::String ("bandGain") + juce::String (band)).toRawUTF8(), 0.0f);
+    }
+    stateB = apvts.copyState();
+
+    apvts.replaceState (current);
+    stateA = current.createCopy();
     abIsB = false;
 }
 

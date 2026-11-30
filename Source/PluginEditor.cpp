@@ -105,6 +105,9 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     addAndMakeVisible (presetBox);
     presetBox.addItemList (processor.getPresetNames(), 1);
     presetBox.setSelectedItemIndex (processor.getSelectedPreset(), juce::dontSendNotification);
+    // Every session starts from Init; other presets are always one click away.
+    presetBox.setSelectedItemIndex (0, juce::dontSendNotification);
+    processor.selectPreset (0);
     presetBox.onChange = [this]
     {
         if (updatingPreset)
@@ -181,11 +184,20 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
 
 #if JUCE_STANDALONE_APPLICATION
     addAndMakeVisible (importButton);
+    for (auto* b : { &playButton, &pauseButton, &stopButton, &rewindButton, &loopButton })
+        addAndMakeVisible (b);
     addAndMakeVisible (importLabel);
     importLabel.setFont (SonolumiLookAndFeel::monoFont (9.0f));
     importLabel.setColour (juce::Label::textColourId, ui::muted);
     importLabel.setJustificationType (juce::Justification::centred);
     importButton.setTooltip ("Import a WAV or MP3 and play it through the clipper (standalone only)");
+    playButton.onClick   = [this] { processor.setStandalonePlaying (true); };
+    pauseButton.onClick  = [this] { processor.setStandalonePlaying (false); };
+    stopButton.onClick   = [this] { processor.setStandalonePlaying (false); processor.restartStandalone(); };
+    rewindButton.onClick = [this] { processor.restartStandalone(); };
+    loopButton.setClickingTogglesState (true);
+    loopButton.onClick   = [this] { processor.setStandaloneLoop (loopButton.getToggleState()); };
+
     importButton.onClick = [this]
     {
         chooser = std::make_unique<juce::FileChooser> (
@@ -561,6 +573,22 @@ void SonolumiClipperAudioProcessorEditor::resized()
     importButton.setBounds (juce::Rectangle<int> (centre.getX() + S (26),
                                                   cy + (knobRowH - S (34)) / 2,
                                                   S (110), S (34)));
+    const int transportW = S (22);
+    const int transportH = S (22);
+    const int transportX = centre.getX() + S (26);
+    const auto placeTransport = [this, S, transportW, transportH, transportX]
+                                (TransportIcon& b, int column, int row)
+    {
+        b.setBounds (transportX + column * (transportW + S (3)),
+                     importButton.getY() - transportH - S (5)
+                     + row * (transportH + transportH + S (8)), transportW, transportH);
+    };
+    placeTransport (playButton, 0, 0);
+    placeTransport (pauseButton, 1, 0);
+    placeTransport (stopButton, 2, 0);
+    placeTransport (rewindButton, 0, 1);
+    placeTransport (loopButton, 1, 1);
+
     importLabel.setBounds (juce::Rectangle<int> (centre.getX() + S (10),
                                                  importButton.getBottom() + S (2),
                                                  S (142), S (14)));

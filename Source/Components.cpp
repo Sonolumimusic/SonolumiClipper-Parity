@@ -477,15 +477,8 @@ void MainDisplay::mouseDrag (const juce::MouseEvent& event)
     setCrossover (draggingCrossover, frequencyForX (event.position.x, lastPlot));
 }
 
-void MainDisplay::mouseUp (const juce::MouseEvent& event)
+void MainDisplay::mouseUp (const juce::MouseEvent&)
 {
-    // A plain left click restores the factory crossover; a drag keeps its value.
-    if (draggingCrossover >= 0 && ! event.mods.isRightButtonDown()
-        && event.position.getDistanceFrom (crossoverDownPos) < 4.0f)
-    {
-        static const float defaults[3] = { 120.0f, 800.0f, 5000.0f };
-        setCrossover (draggingCrossover, defaults[(size_t) draggingCrossover]);
-    }
     draggingCrossover = -1;
     repaint();
 }
@@ -959,8 +952,10 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     const int samplesPerCol = juce::jmax (1, scopeSampleCount / scopeColumns);
     processor.getScopeSamples (scopeScratch.data(), scopeSampleCount,
                                SonolumiClipperAudioProcessor::ScopeSource::output);
+    processor.getScopeSamples (inputScopeScratch.data(), scopeSampleCount,
+                               SonolumiClipperAudioProcessor::ScopeSource::input);
 
-    std::array<float, scopeColumns> tops {}, bottoms {};
+    std::array<float, scopeColumns> tops {}, bottoms {}, deltaTops {}, deltaBottoms {};
     for (int col = 0; col < scopeColumns; ++col)
     {
         const int from = col * samplesPerCol;
@@ -974,6 +969,17 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
         }
         tops[(size_t) col] = hi;
         bottoms[(size_t) col] = lo;
+
+        // DELTA: what the clipper applied — untouched input minus output.
+        float dHi = 0.0f, dLo = 0.0f;
+        for (int i = from; i < to; ++i)
+        {
+            const float d = inputScopeScratch[(size_t) i] - scopeScratch[(size_t) i];
+            dHi = juce::jmax (dHi, d);
+            dLo = juce::jmin (dLo, d);
+        }
+        deltaTops[(size_t) col] = dHi;
+        deltaBottoms[(size_t) col] = dLo;
     }
 
     // Gently round the envelope so it reads as a smooth wave, not a picket fence.
@@ -1083,6 +1089,30 @@ void MainDisplay::drawScope (juce::Graphics& g, juce::Rectangle<float> area)
     wave.addColour (0.5, ui::cyan.withAlpha (0.26f));
     g.setGradientFill (wave);
     g.fillPath (body);
+
+    // DELTA trace: the difference between the untouched input and the output —
+    // a continuous picture of the clipping being applied.
+    {
+        juce::Path deltaBody;
+        bool started = false;
+        for (int col = 0; col < scopeColumns; ++col)
+        {
+            const auto x = xAt (col);
+            const auto y = yOf (deltaTops[(size_t) col]);
+            if (! started) { deltaBody.startNewSubPath (x, y); started = true; }
+            else deltaBody.lineTo (x, y);
+        }
+        for (int col = scopeColumns - 1; col >= 0; --col)
+            deltaBody.lineTo (xAt (col), yOf (deltaBottoms[(size_t) col]));
+        deltaBody.closeSubPath();
+
+        juce::ColourGradient deltaFill (ui::red.withAlpha (0.55f), 0.0f, plot.getY(),
+                                        ui::orange.withAlpha (0.16f), 0.0f, plot.getBottom(), false);
+        g.setGradientFill (deltaFill);
+        g.fillPath (deltaBody);
+        g.setColour (ui::red.withAlpha (0.85f));
+        g.strokePath (deltaBody, juce::PathStrokeType (1.0f, juce::PathStrokeType::curved));
+    }
 
     g.setColour (ui::cyan.withAlpha (0.12f));
     g.strokePath (top, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved));
@@ -1427,7 +1457,10 @@ void BandStrip::timerCallback()
 
     levelDb = db > levelDb ? db : juce::jmax (-72.0f, levelDb - 1.2f);
     peakHoldDb = juce::jmax (db, peakHoldDb - 0.35f);
-    const auto rawGr = audible ? engine.getBandGainReduction (band) : 0.0f;
+    // With EQ off there is no per-band processing; show the global GR in each
+    // band so the readout still responds to drive and threshold changes.
+    const auto rawGr = mbOn ? engine.getBandGainReduction (band)
+                            : engine.getGainReduction();
     grDb = rawGr > grDb ? rawGr : juce::jmax (0.0f, grDb - 0.25f);
 
     repaint();
@@ -1548,9 +1581,13 @@ void LitButton::timerCallback() { const float target=(isDown()||getToggleState()
 InfoOverlay::InfoOverlay() { setInterceptsMouseClicks (true, true); }
 void InfoOverlay::show() { if (getParentComponent()) setBounds (getParentComponent()->getLocalBounds()); setVisible (true); toFront (true); grabKeyboardFocus(); }
 
-void MainDisplay::mouseDoubleClick (const juce::MouseEvent&)
+void MainDisplay::mouseDoubleClick (const juce::MouseEvent& event)
 {
-    // Exact value entry is now on right-click; double-click does nothing.
+    // Double-click restores the factory crossover; right-click enters an exact value.
+    const int idx = crossoverAt (event.position);
+    if (idx < 0) return;
+    static const float defaults[3] = { 120.0f, 800.0f, 5000.0f };
+    setCrossover (idx, defaults[idx]);
 }
 
 void InfoOverlay::paint (juce::Graphics& g)

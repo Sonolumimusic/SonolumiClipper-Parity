@@ -37,7 +37,7 @@ inline void askExactValue (juce::Component* parent,
 }
 
 // juce::Slider with the console's mouse convention:
-//   left click (without dragging) restores the parameter's default value
+//   click / drag sets the value, double-click restores the init value,
 //   right click opens exact numeric entry
 struct SonolumiSlider : public juce::Slider
 {
@@ -64,8 +64,11 @@ struct SonolumiSlider : public juce::Slider
     void mouseUp (const juce::MouseEvent& event) override
     {
         juce::Slider::mouseUp (event);
-        if (! event.mods.isRightButtonDown() && event.getDistanceFromDragStart() < 4.0f)
-            setValue (resetValue, juce::sendNotificationSync);
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent&) override
+    {
+        setValue (resetValue, juce::sendNotificationSync);
     }
 
 private:

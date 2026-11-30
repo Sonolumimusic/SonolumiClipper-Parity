@@ -3,6 +3,7 @@
 #include "Components.h"
 #include "LookAndFeel.h"
 #include "ValueEntry.h"
+#include "TransportIcon.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -57,7 +58,12 @@ private:
     juce::TextButton abButton { "A/B" };
     juce::TextButton linkButton { "LINK" };
 #if JUCE_STANDALONE_APPLICATION
-    juce::TextButton importButton { "IMPORT" };
+    TransportIcon importButton { TransportIcon::Icon::Import, "Import audio" };
+    TransportIcon playButton { TransportIcon::Icon::Play, "Play" };
+    TransportIcon pauseButton { TransportIcon::Icon::Pause, "Pause" };
+    TransportIcon stopButton { TransportIcon::Icon::Stop, "Stop" };
+    TransportIcon rewindButton { TransportIcon::Icon::Rewind, "Rewind to start" };
+    TransportIcon loopButton { TransportIcon::Icon::Loop, "Loop playback" };
     juce::Label importLabel;
     std::unique_ptr<juce::FileChooser> chooser;
 #endif

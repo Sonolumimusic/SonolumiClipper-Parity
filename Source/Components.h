@@ -149,6 +149,7 @@ private:
     static constexpr int scopeColumns = 480;
     static constexpr int scopeSampleCount = 65536;
     std::array<float, scopeSampleCount> scopeScratch {};
+    std::array<float, scopeSampleCount> inputScopeScratch {};
     std::array<float, scopeColumns> scopePeakTop {};
     std::array<float, scopeColumns> scopePeakBottom {};
     std::array<float, scopeColumns> heldClipTop {};
