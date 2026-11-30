@@ -4,6 +4,9 @@
 #include "ParameterIDs.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#if JUCE_STANDALONE_APPLICATION
+#include <juce_audio_formats/juce_audio_formats.h>
+#endif
 
 namespace sonolumi
 {
@@ -150,6 +153,31 @@ bool SonolumiClipperAudioProcessor::isBusesLayoutSupported (const BusesLayout& l
         || in == juce::AudioChannelSet::stereo();
 }
 
+#if JUCE_STANDALONE_APPLICATION
+bool SonolumiClipperAudioProcessor::loadStandaloneAudio (const juce::File& file)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+    if (reader == nullptr)
+        return false;
+
+    auto buffer = std::make_unique<juce::AudioBuffer<float>> (
+        (int) reader->numChannels, (int) reader->lengthInSamples);
+    if (! reader->read (buffer.get(), 0, (int) reader->lengthInSamples, 0, true, true))
+        return false;
+
+    standaloneBuffer = std::move (buffer);
+    standaloneSampleRate = reader->sampleRate;
+    standalonePosition = 0.0;
+    standalonePlaying = true;
+    standaloneName = file.getFileName();
+    standaloneLoaded.store (true);
+    return true;
+}
+#endif
+
 void SonolumiClipperAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                                   juce::MidiBuffer& midiMessages)
 {
@@ -164,6 +192,50 @@ void SonolumiClipperAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
 
     if (totalOut <= 0 || buffer.getNumSamples() <= 0)
         return;
+
+#if JUCE_STANDALONE_APPLICATION
+    // The standalone app can feed an imported WAV / MP3 through the plug-in.
+    if (standaloneLoaded.load() && standaloneBuffer && standalonePlaying
+        && standaloneSampleRate > 0.0)
+    {
+        const auto n = buffer.getNumSamples();
+        const auto ratio = standaloneSampleRate / getSampleRate();
+        const auto length = standaloneBuffer->getNumSamples();
+        const auto srcChannels = standaloneBuffer->getNumChannels();
+
+        for (int i = 0; i < n; ++i)
+        {
+            const auto pos = standalonePosition;
+            const auto idx = (int) pos;
+            const auto frac = (float) (pos - idx);
+
+            if (idx >= length)
+            {
+                standalonePosition = 0.0;
+                standalonePlaying = false;
+                for (int c = 0; c < totalIn; ++c)
+                    buffer.setSample (c, i, 0.0f);
+                continue;
+            }
+
+            for (int c = 0; c < totalIn; ++c)
+            {
+                const auto ch = juce::jmin (c, srcChannels - 1);
+                const float a = standaloneBuffer->getSample (ch, idx);
+                const float b = standaloneBuffer->getSample (ch, juce::jmin (idx + 1, length - 1));
+                buffer.setSample (c, i, a + frac * (b - a));
+            }
+            standalonePosition += ratio;
+        }
+    }
+#endif
+
+    const bool powered = getParameterValue (params::power) > 0.5f;
+    if (powered != lastPowered)
+    {
+        lastPowered = powered;
+        triggerAsyncUpdate();   // latency compensation is off in bypass
+    }
 
     auto p = readParameters();
 
@@ -187,12 +259,27 @@ void SonolumiClipperAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
         inputScopeWrite.store (index, std::memory_order_relaxed);
     }
 
-    // Hard mute states. The dry path is untouched by design at MIX 0, so a
-    // muted input or a powered-down console must silence the whole output —
-    // not just the wet branch. Output minimum silences on its own, but is
-    // included here so every mute behaves identically.
-    const bool silent = getParameterValue (params::power) < 0.5f
-                     || getParameterValue (params::input) <= -23.9f
+    if (! powered)
+    {
+        // True bypass: the halo switches every function off and the incoming
+        // audio passes straight through, completely unprocessed.
+        auto outIndex = scopeWrite.load (std::memory_order_relaxed);
+        const auto n = buffer.getNumSamples();
+        for (int i = 0; i < n; ++i)
+        {
+            float mono = 0.0f;
+            for (int c = 0; c < juce::jmin (totalIn, buffer.getNumChannels()); ++c)
+                mono += buffer.getSample (c, i);
+            mono /= (float) juce::jmax (1, juce::jmin (totalIn, buffer.getNumChannels()));
+            scopeBuffer[(size_t) outIndex] = mono;
+            outIndex = (outIndex + 1) % scopeSize;
+        }
+        scopeWrite.store (outIndex, std::memory_order_relaxed);
+        return;
+    }
+
+    // Mute states: input and output at their minimum are true silence.
+    const bool silent = getParameterValue (params::input) <= -23.9f
                      || getParameterValue (params::output) <= -23.9f;
 
     engine.process (buffer, p);
@@ -346,6 +433,10 @@ ClipParameters SonolumiClipperAudioProcessor::readParameters() const
 
 int SonolumiClipperAudioProcessor::getLatencyForCurrentSettings() const
 {
+    // In bypass the signal is untouched, so there is no processing latency.
+    if (getParameterValue (params::power) < 0.5f)
+        return 0;
+
     if (auto* os = apvts.getRawParameterValue (params::oversampling))
     {
         const auto index = (int) os->load();

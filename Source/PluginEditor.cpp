@@ -172,12 +172,37 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     deltaButton.setTooltip ("Monitor only the clipped difference");
 
     addAndMakeVisible (abButton);
-    abButton.setTooltip ("Compare two parameter snapshots");
+    abButton.setTooltip ("A/B holds two snapshots of all settings. Press to save the state you are leaving and switch to the other; the button shows B while the B snapshot is active.");
     abButton.onClick = [this]
     {
         processor.toggleAB();
         repaint();
     };
+
+#if JUCE_STANDALONE_APPLICATION
+    addAndMakeVisible (importButton);
+    addAndMakeVisible (importLabel);
+    importLabel.setFont (SonolumiLookAndFeel::monoFont (9.0f));
+    importLabel.setColour (juce::Label::textColourId, ui::muted);
+    importLabel.setJustificationType (juce::Justification::centred);
+    importButton.setTooltip ("Import a WAV or MP3 and play it through the clipper (standalone only)");
+    importButton.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> (
+            "Import audio — WAV or MP3", juce::File {}, "*.wav;*.mp3;*.aiff;*.flac");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode
+                              | juce::FileBrowserComponent::canSelectFiles,
+            [this] (const juce::FileChooser& fc)
+            {
+                const auto file = fc.getResult();
+                if (file.exists() && processor.loadStandaloneAudio (file))
+                {
+                    importLabel.setText (file.getFileName(), juce::dontSendNotification);
+                    repaint();
+                }
+            });
+    };
+#endif
 
     addAndMakeVisible (linkButton);
     linkButton.setClickingTogglesState (true);
@@ -530,6 +555,16 @@ void SonolumiClipperAudioProcessorEditor::resized()
     const int kSmallH = S (100), kMixH = S (126);
     const int kTotal = 4 * kW + kMixW + 4 * kGap;
     const int kX = centre.getCentreX() - kTotal / 2;
+
+#if JUCE_STANDALONE_APPLICATION
+    // IMPORT sits between the INPUT knob and the OVERSAMPLE knob.
+    importButton.setBounds (juce::Rectangle<int> (centre.getX() + S (26),
+                                                  cy + (knobRowH - S (34)) / 2,
+                                                  S (110), S (34)));
+    importLabel.setBounds (juce::Rectangle<int> (centre.getX() + S (10),
+                                                 importButton.getBottom() + S (2),
+                                                 S (142), S (14)));
+#endif
     const auto putKnob = [S, cy, knobRowH] (int x, int w, int h,
                                                juce::Label& label, juce::Slider& knob)
     {

@@ -56,6 +56,15 @@ public:
     void selectPreset (int index);
     int getSelectedPreset() const noexcept { return currentProgram; }
 
+#if JUCE_STANDALONE_APPLICATION
+    // Standalone-only audio file source, so the app can be used without a DAW.
+    bool loadStandaloneAudio (const juce::File& file);
+    bool isStandaloneAudioLoaded() const noexcept { return standaloneLoaded.load(); }
+    juce::String getStandaloneAudioName() const { return standaloneName; }
+    void setStandalonePlaying (bool shouldPlay) noexcept { standalonePlaying = shouldPlay; }
+    bool isStandalonePlaying() const noexcept { return standalonePlaying; }
+#endif
+
 private:
     void handleAsyncUpdate() override;
     void parameterChanged (const juce::String& parameterID, float newValue) override;
@@ -87,6 +96,16 @@ private:
     juce::ValueTree stateA, stateB;
     bool abIsB = false;
     int currentProgram = 0;
+    bool lastPowered = true;
+
+#if JUCE_STANDALONE_APPLICATION
+    std::unique_ptr<juce::AudioBuffer<float>> standaloneBuffer;
+    double standaloneSampleRate = 0.0;
+    double standalonePosition = 0.0;
+    bool standalonePlaying = false;
+    std::atomic<bool> standaloneLoaded { false };
+    juce::String standaloneName;
+#endif
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SonolumiClipperAudioProcessor)
 };

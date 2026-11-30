@@ -168,7 +168,7 @@ int main()
                 juce::AudioBuffer<float> b (2, block);
                 b.clear();
                 for (int i = 0; i < 200; ++i) proc->processBlock (b, midi);
-                double peak = 0.0;
+                double peak = 0.0, worstDiff = 0.0;
                 for (int s = 0; s < (int) sr; s += block)
                 {
                     const int n = (int) std::min ((size_t) block, (size_t) ((int) sr - s));
@@ -178,12 +178,17 @@ int main()
                         const float v = 0.8f * std::sin (6.28318 * 220.0 * (s + i) / sr);
                         b.setSample (0, i, v); b.setSample (1, i, v);
                     }
+                    std::vector<float> input (b.getReadPointer (0), b.getReadPointer (0) + n);
                     proc->processBlock (b, midi);
                     for (int i = 0; i < n; ++i)
+                    {
                         peak = std::max (peak, (double) std::abs (b.getSample (0, i)));
+                        worstDiff = std::max (worstDiff,
+                            (double) std::abs (b.getSample (0, i) - input[(size_t) i]));
+                    }
                 }
-                std::printf ("\nPOWER OFF CHECK  peak = %.10f  %s\n", peak,
-                             peak < 1.0e-6 ? "SILENT" : "AUDIBLE");
+                std::printf ("\nPOWER OFF CHECK  peak = %.4f  diff = %.10f  %s\n", peak, worstDiff,
+                             worstDiff < 1.0e-6 ? "BIT-CLEAN BYPASS" : "NOT BYPASSED");
             }
         }
     }

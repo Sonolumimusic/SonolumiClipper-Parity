@@ -198,6 +198,26 @@ int main()
         std::printf ("TRANSPARENT CHECK  peak=%.4f  %s\n", peak,
                      peak > 1.2f ? "UNCLIPPED" : "LIMITED");
     }
+
+    // Gain reduction must respond in real time to clipped peaks.
+    {
+        ClipParameters p; p.inputDb = 12.f; p.outputDb = 0.f; p.ceilingDb = -1.f;
+        p.mode = (int) ClipMode::hard; p.oversampling = 0; p.multiband = 0;
+        p.shape = 100.f; p.mix = 100.f; p.stereo = 100.f;
+        ClipperEngine e; e.prepare (sr, block, 1); e.reset();
+        juce::AudioBuffer<float> b (1, block);
+        float gr = 0.f;
+        for (int s = 0; s < N; s += block)
+        {
+            const int n = (int) std::min ((size_t) block, (size_t) (N - s));
+            b.clear();
+            for (int i = 0; i < n; ++i)
+                b.setSample (0, i, 1.6f * std::sin (6.28318 * 220.0 * (s + i) / sr));
+            e.process (b, p);
+            gr = std::max (gr, e.getGainReduction());
+        }
+        std::printf ("GR CHECK       global = %.3f dB  %s\n", gr, gr > 0.5f ? "LIVE" : "INACTIVE");
+    }
     std::printf ("\nMATRIX_CSV\n");
     std::printf ("Material;Processor;Peak(dBFS);RMS(dBFS);Crest;HF>18k(%);Clipped(%)\n");
     for (auto& r : rows)

@@ -56,6 +56,11 @@ private:
     juce::TextButton deltaButton { "DELTA" };
     juce::TextButton abButton { "A/B" };
     juce::TextButton linkButton { "LINK" };
+#if JUCE_STANDALONE_APPLICATION
+    juce::TextButton importButton { "IMPORT" };
+    juce::Label importLabel;
+    std::unique_ptr<juce::FileChooser> chooser;
+#endif
     juce::TextButton bandButton { "EQ BANDS" };
 
     std::array<std::unique_ptr<BandStrip>, 4> bandStrips;

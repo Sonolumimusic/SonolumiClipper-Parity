@@ -727,21 +727,11 @@ void MainDisplay::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> plot)
     g.setColour (juce::Colours::white.withAlpha (0.55f));
     g.strokePath (outline, juce::PathStrokeType (0.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-    // Clipped content above the ceiling, coloured by EQ band.
+    // The part of the output spectrum above the ceiling glows red; everything
+    // below the ceiling keeps the original cyan / purple wave colour.
     const auto ceilingDb = rawValue (processor, params::ceiling);
-    const auto cx1 = rawValue (processor, params::crossover1);
-    const auto cx2 = rawValue (processor, params::crossover2);
-    const auto cx3 = rawValue (processor, params::crossover3);
-    const auto bandFor = [&] (float f)
-    {
-        return f < cx1 ? 0 : (f < cx2 ? 1 : (f < cx3 ? 2 : 3));
-    };
-    const std::array<juce::Colour, 4> bandColours {
-        ui::cyan, ui::green, ui::orange, ui::purple
-    };
-
-    std::array<juce::Path, 4> clippedPaths;
-    std::array<bool, 4> clipStarted { false, false, false, false };
+    juce::Path overPath;
+    bool overStarted = false;
 
     for (int i = 0; i <= steps; ++i)
     {
@@ -751,30 +741,25 @@ void MainDisplay::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> plot)
         const auto b0 = juce::jlimit (0, bins - 1, (int) exact);
         const auto b1 = juce::jlimit (0, bins - 1, b0 + 1);
         const auto frac = juce::jlimit (0.0f, 1.0f, exact - (float) b0);
-        const auto mag = juce::jmax (1.0e-7f, clippedFftData[(size_t) b0] * (1.0f - frac)
-                                              + clippedFftData[(size_t) b1] * frac);
+        const auto mag = juce::jmax (1.0e-7f, fftData[(size_t) b0] * (1.0f - frac)
+                                              + fftData[(size_t) b1] * frac);
         const auto db = juce::jlimit (-80.0f, 6.0f, 20.0f * std::log10 (mag / 256.0f));
-        if (db < ceilingDb - 18.0f) continue;
+        if (db < ceilingDb) { overStarted = false; continue; }
 
         const auto y = juce::jmap (db, -80.0f, 6.0f, plot.getBottom(), plot.getY() + 4.0f);
         const auto x = plot.getX() + t * plot.getWidth();
-        const auto band = (size_t) bandFor (freq);
-        if (! clipStarted[(size_t) band])
-        {
-            clippedPaths[(size_t) band].startNewSubPath (x, y);
-            clipStarted[(size_t) band] = true;
-        }
-        else clippedPaths[(size_t) band].lineTo (x, y);
+        if (! overStarted) { overPath.startNewSubPath (x, y); overStarted = true; }
+        else overPath.lineTo (x, y);
     }
 
-    for (size_t band = 0; band < 4; ++band)
+    if (overStarted)
     {
-        if (! clipStarted[(size_t) band]) continue;
-        const auto& colour = bandColours[(size_t) band];
-        g.setColour (colour.withAlpha (0.18f));
-        g.strokePath (clippedPaths[(size_t) band], juce::PathStrokeType (8.0f, juce::PathStrokeType::curved));
-        g.setColour (colour.withAlpha (0.95f));
-        g.strokePath (clippedPaths[(size_t) band], juce::PathStrokeType (1.8f, juce::PathStrokeType::curved));
+        g.setColour (ui::red.withAlpha (0.22f));
+        g.strokePath (overPath, juce::PathStrokeType (9.0f, juce::PathStrokeType::curved));
+        g.setColour (ui::red.withAlpha (0.95f));
+        g.strokePath (overPath, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved));
+        g.setColour (juce::Colours::white.withAlpha (0.65f));
+        g.strokePath (overPath, juce::PathStrokeType (0.6f, juce::PathStrokeType::curved));
     }
 }
 void MainDisplay::drawCeiling (juce::Graphics& g, juce::Rectangle<float> plot)

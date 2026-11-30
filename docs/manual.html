@@ -178,9 +178,9 @@
     <table>
       <tr><td>EQ BANDS</td><td>Above INPUT. Switches four-band processing; the band frames light when engaged.</td></tr>
       <tr><td>LINK</td><td>Above OUTPUT. When on, moving INPUT or OUTPUT moves the other by the opposite amount.</td></tr>
-      <tr><td>M/S · DELTA · A/B</td><td>Mid/Side processing · monitor only the clipped difference · compare two snapshots.</td></tr>
+      <tr><td>M/S</td><td>Mid/Side processing: the centre and the sides are clipped independently.</td></tr><tr><td>DELTA</td><td>Monitors the processing itself: processed signal minus untouched input — what the clipper added or removed.</td></tr><tr><td>A/B</td><td>Holds two snapshots of all settings. Press to save the state you are leaving and switch to the other. The button reads B while the B snapshot is active; both start as copies of the init state.</tr>
       <tr><td>PHASE</td><td>Minimum or linear phase oversampling filters.</td></tr>
-      <tr><td>Halo O · placquet</td><td>The second O switches the console on or off. The SONOLUMI AUDIO placquet opens the quick guide.</td></tr>
+      <tr><td>Halo O · placquet</td><td>The second O switches the console on or off; off is true bypass. The SONOLUMI AUDIO placquet opens the quick guide.</td></tr><tr><td>IMPORT (standalone)</td><td>Loads a WAV or MP3 into the standalone app and plays it through the clipper.</td></tr>
     </table>
     <div class="spacer"></div>
     <div class="foot"><span>SONOLUMI CLIPPER — MANUAL</span><span>05</span></div>
@@ -208,11 +208,11 @@
     <div class="eyebrow">06 — The analyser</div>
     <div class="rule"></div>
     <h2>Sound becomes visible</h2>
-    <p>The SPECTRUM shows the input in purple, the output in cyan, and the removed content coloured by EQ band — cyan, green, orange and violet for peaks above the ceiling. Drag a crossover divider to move it, right-click for an exact frequency, left-click to restore the default.</p>
+    <p>The SPECTRUM shows the input in purple and the output in cyan. The part of the output wave above the ceiling glows red; everything below the ceiling keeps its original cyan / purple colour. Drag a crossover divider to move it, right-click for an exact frequency, left-click to restore the default.</p>
     <p>The OUTPUT WAVEFORM is a smooth filled wave travelling right to left, showing the signal after all processing and output gain. Its header gives the live output clip level and gain reduction in dBFS. Only the peaks that touch the ceiling glow red, with held peaks fading as the wave scrolls.</p>
     <h3>PER-BAND METERS</h3>
     <p>Each band strip shows gain and gain reduction in dB side by side, plus a one-line LED meter for live volume (cyan to red) and gain reduction (orange), with a peak-hold marker. S and M at the top of the band solo or mute it. The small lower-left panel shows the transfer curve and live operating point.</p>
-    <p class="small">The INPUT meter follows INPUT gain; the OUTPUT meter is post output-gain. When the halo goes dark, the whole console dims and the output is silent.</p>
+    <p class="small">The INPUT meter follows INPUT gain; the OUTPUT meter is post output-gain. When the halo goes dark, the console dims and every function is bypassed: the unprocessed signal passes straight through, bit-clean.</p>
     <div class="spacer"></div>
     <div class="foot"><span>SONOLUMI CLIPPER — MANUAL</span><span>07</span></div>
   </div>
@@ -291,7 +291,7 @@
       <tr><td>Real VST3 head-to-head, music / speech</td><td>+2.92 / +3.92 dB RMS louder; 0% clipped on speech</td><td>PASS</td></tr>
       <tr><td>Ceiling overshoot, all clipping modes</td><td>−0.042 dB worst case</td><td>PASS</td></tr>
       <tr><td>Bypass (mix 0%) vs delayed input</td><td>−156.6 dBFS</td><td>BIT-CLEAN</td></tr>
-      <tr><td>Input / Output / power-off mute</td><td>0.0000000000 peak</td><td>SILENT</td></tr>
+      <tr><td>Input / Output at minimum</td><td>0.0000000000 peak</td><td>SILENT</td></tr><tr><td>Halo off - true bypass</td><td>diff 0.0000000000</td><td>BIT-CLEAN</td></tr><tr><td>Gain reduction response</td><td>17.685 dB live on clipped peaks</td><td>LIVE</td></tr>
       <tr><td>4-band split + recombine</td><td>−1.00 dB</td><td>PASS</td></tr>
       <tr><td>CPU @48 kHz, 4&times; / 32&times;</td><td>1.0% / 6.8% of one core</td><td>LIGHT</td></tr>
     </table>

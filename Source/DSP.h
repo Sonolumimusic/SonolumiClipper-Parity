@@ -261,6 +261,7 @@ public:
 
         lufs.reset();
         inputPeak.store (0.0f);
+        drivePeak.store (0.0f);
         outputPeak.store (0.0f);
         inputRms.store (0.0f);
         outputRms.store (0.0f);
@@ -336,6 +337,11 @@ public:
             for (int i = 0; i < n; ++i)
                 data[i] = dcBlockers[(size_t) c].process (data[i]);
         }
+
+        float drive = 0.0f;
+        for (int c = 0; c < ch; ++c)
+            drive = juce::jmax (drive, buffer.getMagnitude (c, 0, n));
+        drivePeak.store (drive);
 
         const auto osIndex = juce::jlimit (0, maxOversamplingIndex, p.oversampling);
         const auto phase = juce::jlimit (0, 1, p.phase);
@@ -466,8 +472,8 @@ public:
             }
         }
         outputTruePeak.store (truePeak);
-        const auto gr = inPeak > 1.0e-6f && wetPeak > 1.0e-6f
-            ? juce::jmax (0.0f, 20.0f * std::log10 (inPeak / wetPeak))
+        const auto gr = drive > 1.0e-6f && wetPeak > 1.0e-6f
+            ? juce::jmax (0.0f, 20.0f * std::log10 (drive / wetPeak))
             : 0.0f;
         gainReduction.store (juce::jlimit (0.0f, 48.0f, gr));
     }
@@ -687,6 +693,7 @@ private:
 
     juce::SmoothedValue<float> inputGain, outputGain, mixSmoothed;
     std::atomic<float> inputPeak { 0.0f };
+    std::atomic<float> drivePeak { 0.0f };   // post INPUT gain, pre clipping — reference for GR
     std::atomic<float> outputPeak { 0.0f };
     std::atomic<float> inputRms { 0.0f };
     std::atomic<float> outputRms { 0.0f };
