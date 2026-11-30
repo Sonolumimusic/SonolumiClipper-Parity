@@ -86,9 +86,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
             juce::ParameterID { modeId, 1 }, "Band " + number + " Mode",
             modeNames, 0));
 
+        // Pre-clip threshold offset in dB relative to the global ceiling.
+        // Negative = clip earlier and harder; positive = clip later and cleaner.
         layout.add (std::make_unique<juce::AudioParameterFloat> (
-            juce::ParameterID { gainId, 1 }, "Band " + number + " Gain",
-            juce::NormalisableRange<float> (-12.0f, 12.0f, 0.01f), 0.0f));
+            juce::ParameterID { gainId, 1 }, "Band " + number + " Threshold",
+            juce::NormalisableRange<float> (-12.0f, 6.0f, 0.01f), 0.0f));
 
         layout.add (std::make_unique<juce::AudioParameterBool> (
             juce::ParameterID { muteId, 1 }, "Band " + number + " Mute", false));

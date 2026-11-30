@@ -218,6 +218,36 @@ int main()
         }
         std::printf ("GR CHECK       global = %.3f dB  %s\n", gr, gr > 0.5f ? "LIVE" : "INACTIVE");
     }
+
+    // Lowering a band's threshold offset must increase that band's clipping.
+    {
+        auto bandGr = [] (float offsetDb)
+        {
+            ClipParameters p; p.inputDb = 0.f; p.outputDb = 0.f; p.ceilingDb = -1.f;
+            p.mode = (int) ClipMode::hard; p.oversampling = 0; p.multiband = 1;
+            p.shape = 100.f; p.mix = 100.f; p.stereo = 100.f;
+            p.bandModes = { (int) ClipMode::hard, (int) ClipMode::hard,
+                            (int) ClipMode::hard, (int) ClipMode::hard };
+            p.bandGains = { offsetDb, offsetDb, offsetDb, offsetDb };
+            ClipperEngine e; e.prepare (sr, block, 1); e.reset();
+            juce::AudioBuffer<float> b (1, block);
+            float gr = 0.f;
+            for (int s = 0; s < N; s += block)
+            {
+                const int n = (int) std::min ((size_t) block, (size_t) (N - s));
+                b.clear();
+                for (int i = 0; i < n; ++i)
+                    b.setSample (0, i, 1.2f * std::sin (6.28318 * 80.0 * (s + i) / sr));
+                e.process (b, p);
+                gr = std::max (gr, e.getBandGainReduction (0));
+            }
+            return gr;
+        };
+        const float neutral = bandGr (0.f);
+        const float harder = bandGr (-6.f);
+        std::printf ("BAND THRESHOLD neutral=%.3f dB  minus6dB=%.3f dB  %s\n",
+                     neutral, harder, harder > neutral + 1.0f ? "CLIPS HARDER" : "NO EFFECT");
+    }
     std::printf ("\nMATRIX_CSV\n");
     std::printf ("Material;Processor;Peak(dBFS);RMS(dBFS);Crest;HF>18k(%);Clipped(%)\n");
     for (auto& r : rows)

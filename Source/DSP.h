@@ -35,6 +35,7 @@ struct ClipParameters
     float crossover3 = 5000.0f;
 
     std::array<int, 4> bandModes { 0, 1, 2, 0 };
+    // Per-band ceiling offsets in dB (pre-clip threshold relative to CEILING).
     std::array<float, 4> bandGains { 0.0f, 0.0f, 0.0f, 0.0f };
     std::array<int, 4> bandMute { 0, 0, 0, 0 };
     int bandSolo = 0;       // 0 = off, 1..4 = solo that band
@@ -571,11 +572,18 @@ private:
                         bandInPeak = juce::jmax (bandInPeak, std::abs (src[i]));
                 }
 
+                // The band fader is a pre-clip threshold offset, not makeup
+                // gain: negative clips this band harder, positive leaves it cleaner.
+                const auto bandCeilingDb = p.ceilingDb - 0.6f
+                    + juce::jlimit (-12.0f, 6.0f, p.bandGains[(size_t) band]);
+                const auto bandThreshold = juce::jmax (0.001f,
+                    juce::Decibels::decibelsToGain (bandCeilingDb));
+
                 clipBlock (bandBlock,
                            (ClipMode) juce::jlimit (0, numClipModes - 1, p.bandModes[(size_t) band]),
                            p.shape,
-                           threshold,
-                           juce::Decibels::decibelsToGain (p.bandGains[(size_t) band]));
+                           bandThreshold,
+                           1.0f);
 
                 float bandOutPeak = 0.0f;
                 for (int c = 0; c < channels; ++c)

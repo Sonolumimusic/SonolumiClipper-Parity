@@ -1352,7 +1352,8 @@ BandStrip::BandStrip (SonolumiClipperAudioProcessor& p, int bandIndex)
     gainSlider.setRange (-12.0, 12.0, 0.01);
     gainSlider.setDoubleClickReturnValue (true, 0.0);
     gainSlider.setResetValue (0.0);
-    gainSlider.setName ("Band " + juce::String (band + 1) + " gain");
+    gainSlider.setName ("Band " + juce::String (band + 1) + " threshold");
+    gainSlider.setTooltip ("Per-band ceiling offset. Negative clips this band harder; positive leaves it cleaner.");
     addAndMakeVisible (gainSlider);
 
     muteButton.setClickingTogglesState (true);
@@ -1460,10 +1461,11 @@ void BandStrip::paint (juce::Graphics& g)
     auto grArea = header.removeFromRight (header.getWidth() * 0.42f);
 
     const auto gainId = juce::String ("bandGain") + juce::String (band + 1);
-    const auto gain = rawValue (processor, gainId.toRawUTF8());
+    const auto thresholdOffset = rawValue (processor, gainId.toRawUTF8());
     g.setColour (ui::orange.withAlpha (mbOn ? 0.95f : 0.5f));
-    g.drawText (juce::String (gain, 1) + " dB", header,
-                juce::Justification::centred, false);
+    g.drawText ("THR " + juce::String (thresholdOffset > 0.0f ? "+" : "")
+                       + juce::String (thresholdOffset, 1),
+                header, juce::Justification::centred, false);
     g.setColour (ui::red.withAlpha (mbOn ? 0.95f : 0.4f));
     g.drawText ("GR " + juce::String (grDb, 1) + " dB", grArea,
                 juce::Justification::centredRight, false);
