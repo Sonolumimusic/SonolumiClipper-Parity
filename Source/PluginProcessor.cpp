@@ -182,6 +182,9 @@ bool SonolumiClipperAudioProcessor::loadStandaloneAudio (const juce::File& file)
 
 bool SonolumiClipperAudioProcessor::exportStandaloneAudio (const juce::File& file)
 {
+    if (! licenseManager.isUnlocked())
+        return false;
+
     if (! standaloneLoaded.load() || standaloneBuffer == nullptr)
         return false;
 
@@ -300,7 +303,7 @@ void SonolumiClipperAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
     }
 #endif
 
-    const bool powered = getParameterValue (params::power) > 0.5f;
+    const bool powered = licenseManager.isUnlocked() && (getParameterValue (params::power) > 0.5f);
     if (powered != lastPowered)
     {
         lastPowered = powered;

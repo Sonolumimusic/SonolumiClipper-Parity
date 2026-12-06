@@ -1,0 +1,6 @@
+Sonolumi Clipper v1.0.0 Pre-Release (2026) - Sonolumi Audio | http://www.sonolumi.com
+- Mastering-grade 4-band clipper with M/S, oversampling, LUFS metering, A/B compare, and Delta listen.
+- Standalone application includes built-in audio file import, transport playback/loop, and WAV export.
+- Automatic 30-day per-user free trial with offline VIP / commercial Gumroad key activation (up to 3 seats).
+- Lock-free dry audio bypass on trial expiry (safe for DAW mix buses).
+- Windows (VST3 + Standalone) and macOS 10.15+ Universal arm64/x86_64 (VST3 + AU + Standalone).

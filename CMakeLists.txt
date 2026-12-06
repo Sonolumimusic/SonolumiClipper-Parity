@@ -1,12 +1,20 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(SonolumiClipper VERSION 1.0.0 LANGUAGES C CXX)
+option(SONOLUMI_AUTO_INSTALL "Copy plugins after build" ON)
+option(SONOLUMI_ENABLE_LINK "Unused" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Minimum macOS version" FORCE)
 
-add_subdirectory(third_party/JUCE)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/JUCE/CMakeLists.txt")
+    add_subdirectory(third_party/JUCE)
+else()
+    include(FetchContent)
+    FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.15 GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(JUCE)
+endif()
 
 juce_add_binary_data(SonolumiData
     SOURCES
@@ -30,7 +38,7 @@ juce_add_plugin(SonolumiClipper
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
-    COPY_PLUGIN_AFTER_BUILD FALSE
+    COPY_PLUGIN_AFTER_BUILD ${SONOLUMI_AUTO_INSTALL}
     VST3_CATEGORIES "Fx Dynamics"
     AU_MAIN_TYPE "kAudioUnitType_Effect"
 )
@@ -41,6 +49,7 @@ target_sources(SonolumiClipper
         Source/PluginEditor.cpp
         Source/LookAndFeel.cpp
         Source/Components.cpp
+        Source/Licensing/LicenseManager.cpp
 )
 
 # Optional Pro Tools target. Enable with -DSONOLUMI_ENABLE_AAX=ON
@@ -64,10 +73,12 @@ if(SONOLUMI_ENABLE_AAX)
         PRODUCT_NAME            "Sonolumi Clipper AAX")
     target_sources(SonolumiClipper_AAX PRIVATE
         Source/PluginProcessor.cpp Source/PluginEditor.cpp
-        Source/LookAndFeel.cpp Source/Components.cpp)
+        Source/LookAndFeel.cpp Source/Components.cpp
+        Source/Licensing/LicenseManager.cpp)
     target_include_directories(SonolumiClipper_AAX PRIVATE Source)
     target_link_libraries(SonolumiClipper_AAX PRIVATE SonolumiData juce::juce_audio_utils
-        juce::juce_dsp juce::juce_gui_extra juce::juce_recommended_config_flags)
+        juce::juce_dsp juce::juce_gui_extra
+        juce::juce_cryptography juce::juce_recommended_config_flags)
     juce_generate_juce_header(SonolumiClipper_AAX)
 endif()
 
@@ -93,6 +104,7 @@ target_link_libraries(SonolumiClipper
         juce::juce_audio_utils
         juce::juce_dsp
         juce::juce_gui_extra
+        juce::juce_cryptography
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags

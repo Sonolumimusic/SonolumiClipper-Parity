@@ -1,0 +1,16 @@
+SONOLUMI CLIPPER v1.0.0 Pre-Release - Quick Start Guide
+Sonolumi Audio (Stockholm, Sweden) | http://www.sonolumi.com
+
+1. INSTALL
+   Windows: Run Sonolumi-Clipper-1.0.0-Windows-Setup.exe (installs VST3 + Standalone),
+   or copy Sonolumi Clipper.vst3 from the portable ZIP into C:\Program Files\Common Files\VST3\.
+   macOS (10.15+ Universal): Run Sonolumi-Clipper-1.0.0-macOS-Installer.pkg (installs VST3, AU, Standalone).
+
+2. 30-DAY FREE TRIAL & ACTIVATION
+   Your 30-day free trial starts automatically on first launch. Click the top-right license badge
+   anytime to enter a personal or VIP license key, or visit http://www.sonolumi.com to purchase.
+   If a trial expires, audio passes dry/untouched so your DAW mix bus is never interrupted.
+
+3. COMPLETE THE SOUND 2 LIGHT ECOSYSTEM
+   Pair Sonolumi Clipper with Sonolumi LUMI (real-time cymatic visualizer) and Sonolumi GURU
+   (track-synced entrainment processor) at http://www.sonolumi.com.

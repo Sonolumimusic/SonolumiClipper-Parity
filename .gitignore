@@ -7,3 +7,12 @@ _build/
 _archive/
 
 third_party/JUCE/
+
+build-*/
+dist/
+*.vcxproj*
+*.sln
+*.slnx
+*.zip
+*.pkg
+packaging/Generate-VipKey.ps1

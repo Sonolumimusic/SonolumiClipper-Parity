@@ -1,0 +1,3 @@
+Sonolumi Clipper - Third-Party Software Notices
+- JUCE Framework (https://juce.com) - Commercial / GPLv3 dual-licensed audio framework.
+- Catch2 (BSL-1.0) - Used strictly for offline developer test builds, not linked in distributed plugins.

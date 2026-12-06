@@ -5,6 +5,7 @@
 #include "ValueEntry.h"
 #include "TransportIcon.h"
 #include "Licensing.h"
+#include "Licensing/LicenseOverlay.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -39,6 +40,7 @@ private:
     void configureKnob (juce::Slider&, const juce::String& label);
     void updatePresetBox();
     void updatePhaseButton();
+    void updateLicenseUI();
 
     SonolumiClipperAudioProcessor& processor;
     SonolumiLookAndFeel lookAndFeel;
@@ -100,6 +102,9 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> linkAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bandAttachment;
 
+    int licenseTickCounter = 0;
+    juce::TextButton licensePillButton, sonolumiSiteButton;
+    std::unique_ptr<LicenseOverlay> licenseOverlay;
     bool updatingPreset = false;
     bool lastPowerOn = true;
     float uiScale = 1.0f;

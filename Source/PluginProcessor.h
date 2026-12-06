@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DSP.h"
+#include "Licensing/LicenseManager.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -42,6 +43,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     ClipperEngine& getEngine() noexcept { return engine; }
+    LicenseManager& getLicenseManager() noexcept { return licenseManager; }
     const ClipperEngine& getEngine() const noexcept { return engine; }
 
     void toggleAB();
@@ -83,6 +85,7 @@ private:
     void setParameterValue (const char* id, float value);
 
     ClipperEngine engine;
+    LicenseManager licenseManager;
     std::atomic<int> latencySamples { 0 };
     int lastOversampling = -1;
     int lastPhase = -1;

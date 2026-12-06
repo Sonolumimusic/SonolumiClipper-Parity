@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+BUILD="$ROOT/build-macos"
+DIST="$ROOT/dist"
+mkdir -p "$DIST"
+cmake -S "$ROOT" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DSONOLUMI_AUTO_INSTALL=OFF -DSONOLUMI_ENABLE_LINK=OFF
+cmake --build "$BUILD" --config Release --target SonolumiClipper_VST3 SonolumiClipper_AU SonolumiClipper_Standalone -j "$(sysctl -n hw.ncpu)"
+ART="$BUILD/SonolumiClipper_artefacts/Release"
+[ -d "$ART" ] || ART="$BUILD/SonolumiClipper_artefacts"
+lipo -info "$ART/VST3/Sonolumi Clipper.vst3/Contents/MacOS/Sonolumi Clipper"
+lipo -info "$ART/AU/Sonolumi Clipper.component/Contents/MacOS/Sonolumi Clipper"
+lipo -info "$ART/Standalone/Sonolumi Clipper.app/Contents/MacOS/Sonolumi Clipper"
+PKG_WORK="$BUILD/pkg_work"
+rm -rf "$PKG_WORK" && mkdir -p "$PKG_WORK/vst3" "$PKG_WORK/au" "$PKG_WORK/app" "$PKG_WORK/pkgs"
+cp -R "$ART/VST3/Sonolumi Clipper.vst3" "$PKG_WORK/vst3/"
+cp -R "$ART/AU/Sonolumi Clipper.component" "$PKG_WORK/au/"
+cp -R "$ART/Standalone/Sonolumi Clipper.app" "$PKG_WORK/app/"
+pkgbuild --root "$PKG_WORK/vst3" --identifier com.sonolumiaudio.sonolumiclip.vst3 --version 1.0.0 --install-location "/Library/Audio/Plug-Ins/VST3" "$PKG_WORK/pkgs/vst3.pkg"
+pkgbuild --root "$PKG_WORK/au" --identifier com.sonolumiaudio.sonolumiclip.au --version 1.0.0 --install-location "/Library/Audio/Plug-Ins/Components" "$PKG_WORK/pkgs/au.pkg"
+pkgbuild --analyze --root "$PKG_WORK/app" "$PKG_WORK/app.plist"
+plutil -replace 0.BundleIsRelocatable -bool NO "$PKG_WORK/app.plist"
+pkgbuild --root "$PKG_WORK/app" --component-plist "$PKG_WORK/app.plist" --identifier com.sonolumiaudio.sonolumiclip.app --version 1.0.0 --install-location "/Applications" "$PKG_WORK/pkgs/app.pkg"
+productbuild --package "$PKG_WORK/pkgs/vst3.pkg" --package "$PKG_WORK/pkgs/au.pkg" --package "$PKG_WORK/pkgs/app.pkg" "$DIST/Sonolumi-Clipper-1.0.0-macOS-Installer.pkg"
+STAGE="$BUILD/mac_zip_stage"
+rm -rf "$STAGE" && mkdir -p "$STAGE/Manual & Docs"
+cp -R "$ART/VST3/Sonolumi Clipper.vst3" "$STAGE/"
+cp -R "$ART/AU/Sonolumi Clipper.component" "$STAGE/"
+cp -R "$ART/Standalone/Sonolumi Clipper.app" "$STAGE/"
+cp "$ROOT/docs/Sonolumi-Clipper-Manual.pdf" "$STAGE/Manual & Docs/"
+cp "$ROOT/packaging/docs/"*.txt "$STAGE/Manual & Docs/"
+(cd "$STAGE" && zip -r -y "$DIST/Sonolumi-Clipper-1.0.0-PreRelease-macOS.zip" .)
+ls -lh "$DIST"/Sonolumi-Clipper-1.0.0-*

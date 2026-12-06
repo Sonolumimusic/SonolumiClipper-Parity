@@ -130,6 +130,7 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
         const auto index = (processor.getSelectedPreset() - 1 + count) % count;
         processor.selectPreset (index);
         updatePresetBox();
+    if (++licenseTickCounter >= 20) { licenseTickCounter = 0; processor.getLicenseManager().refresh(); updateLicenseUI(); }
         updatePhaseButton();
     };
     nextButton.onClick = [this]
@@ -140,6 +141,7 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
         const auto index = (processor.getSelectedPreset() + 1) % count;
         processor.selectPreset (index);
         updatePresetBox();
+    if (++licenseTickCounter >= 20) { licenseTickCounter = 0; processor.getLicenseManager().refresh(); updateLicenseUI(); }
         updatePhaseButton();
     };
 
@@ -351,6 +353,24 @@ SonolumiClipperAudioProcessorEditor::SonolumiClipperAudioProcessorEditor (Sonolu
     powerDimmer.toFront (true);
     powerDimmer.setVisible (false);
 
+    sonolumiSiteButton.setButtonText ("LUMI & GURU | www.sonolumi.com");
+    sonolumiSiteButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xcc081220));
+    sonolumiSiteButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xff9fd8ff));
+    sonolumiSiteButton.setTooltip ("Explore Sonolumi LUMI & Sonolumi GURU at http://www.sonolumi.com");
+    sonolumiSiteButton.onClick = [] { juce::URL (LicenseConfig::kPurchaseUrl).launchInDefaultBrowser(); };
+    addAndMakeVisible (sonolumiSiteButton);
+    licensePillButton.setTooltip ("View trial status or activate your Sonolumi Clipper license.");
+    licensePillButton.onClick = [this] { if (licenseOverlay) { licenseOverlay->setWelcomeMode (false); licenseOverlay->setVisible (true); licenseOverlay->toFront (true); } };
+    addAndMakeVisible (licensePillButton);
+    licenseOverlay = std::make_unique<LicenseOverlay> (processor.getLicenseManager());
+    licenseOverlay->onUnlocked = [this] { updateLicenseUI(); }; licenseOverlay->onDismiss = [this] { updateLicenseUI(); };
+    addChildComponent (*licenseOverlay);
+    auto& initLm = processor.getLicenseManager();
+    if (initLm.getState() == LicenseState::TrialExpired || initLm.shouldShowWelcomePrompt()) {
+        licenseOverlay->setWelcomeMode (initLm.getState() != LicenseState::TrialExpired);
+        licenseOverlay->setVisible (true); licenseOverlay->toFront (true);
+    }
+    updateLicenseUI();
     updatePhaseButton();
     startTimerHz (20);
 }
@@ -438,6 +458,7 @@ void SonolumiClipperAudioProcessorEditor::updatePhaseButton()
 void SonolumiClipperAudioProcessorEditor::timerCallback()
 {
     updatePresetBox();
+    if (++licenseTickCounter >= 20) { licenseTickCounter = 0; processor.getLicenseManager().refresh(); updateLicenseUI(); }
     updatePhaseButton();
 
     bool powerOn = true;
@@ -461,6 +482,15 @@ void SonolumiClipperAudioProcessorEditor::timerCallback()
 #endif
 }
 
+void SonolumiClipperAudioProcessorEditor::updateLicenseUI()
+{
+    auto& lm = processor.getLicenseManager();
+    const auto st = lm.getState();
+    if (st == LicenseState::Licensed) { licensePillButton.setButtonText ("LICENSED"); licensePillButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xd8133a2c)); licensePillButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xff8fe6c0)); }
+    else if (st == LicenseState::TrialActive) { licensePillButton.setButtonText ("TRIAL: " + juce::String (lm.getTrialDaysRemaining()) + "D LEFT"); licensePillButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xd810233a)); licensePillButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xff9fd8ff)); }
+    else { licensePillButton.setButtonText ("TRIAL ENDED"); licensePillButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xd84a1822)); licensePillButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xffffb4c0)); if (licenseOverlay && ! licenseOverlay->isVisible()) { licenseOverlay->setWelcomeMode (false); licenseOverlay->setVisible (true); licenseOverlay->toFront (true); } }
+    if (licenseOverlay && licenseOverlay->isVisible()) licenseOverlay->syncFromManager();
+}
 void SonolumiClipperAudioProcessorEditor::paint (juce::Graphics& g)
 {
     const auto s = uiScale;
@@ -715,6 +745,9 @@ void SonolumiClipperAudioProcessorEditor::resized()
 
     leftHandle.setBounds (S (3), S (96), S (11), getHeight() - S (192));
     rightHandle.setBounds (getWidth() - S (14), S (96), S (11), getHeight() - S (192));
+    licensePillButton.setBounds (getWidth() - S (166), getHeight() - S (26), S (132), S (22));
+    sonolumiSiteButton.setBounds (getWidth() - S (390), getHeight() - S (26), S (216), S (22));
+    if (licenseOverlay) licenseOverlay->setBounds (getLocalBounds());
 }
 
 } // namespace sonolumi

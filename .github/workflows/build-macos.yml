@@ -1,0 +1,23 @@
+name: Build Sonolumi Clipper macOS Universal
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build-macos:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build Universal macOS Installer & ZIP (10.15+)
+        run: |
+          chmod +x packaging/macos/build_macos_installer.sh
+          ./packaging/macos/build_macos_installer.sh
+      - name: Upload macOS Pre-Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sonolumi-Clipper-1.0.0-macOS
+          path: |
+            dist/Sonolumi-Clipper-1.0.0-macOS-Installer.pkg
+            dist/Sonolumi-Clipper-1.0.0-PreRelease-macOS.zip

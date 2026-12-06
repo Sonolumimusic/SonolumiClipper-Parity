@@ -1,0 +1,8 @@
+SONOLUMI AUDIO - END USER LICENSE AGREEMENT (EULA)
+Product: Sonolumi Clipper | Publisher: Meda Motavvas / Sonolumi Audio (Stockholm, Sweden)
+Website: http://www.sonolumi.com
+
+1. TRIAL & LICENSE GRANT: Includes a 30-day evaluation trial per user. Purchased personal
+   licenses allow activation on up to 3 devices owned by the licensee. No resale or redistribution.
+2. INTELLECTUAL PROPERTY: All DSP, UI artwork, and software remain the property of Sonolumi Audio.
+3. DISCLAIMER: Software is provided AS-IS without warranty. Governing law: Sweden / EU.
